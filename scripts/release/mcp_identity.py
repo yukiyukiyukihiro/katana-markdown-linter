@@ -1,5 +1,6 @@
 """One publication identity for source metadata and the rendered MCP bundle."""
 
+import os
 from collections.abc import Mapping
 
 REPOSITORY = "yukiyukiyukihiro/katana-markdown-linter"
@@ -12,14 +13,17 @@ def bundle_url(version: str) -> str:
     return f"{REPOSITORY_URL}/releases/download/v{version}/katana-markdown-linter-{version}.mcpb"
 
 
-def identity_violations(payload: Mapping[str, object], env: Mapping[str, str]) -> list[str]:
+def publisher_violations(env: Mapping[str, str]) -> list[str]:
     errors = []
-    if env.get("GITHUB_ACTIONS") == "true":
-        if env.get("GITHUB_REPOSITORY") != REPOSITORY:
-            errors.append(f"GITHUB_REPOSITORY must be {REPOSITORY} for GitHub OIDC publication")
-        if env.get("GITHUB_REPOSITORY_ID") != REPOSITORY_ID:
-            errors.append(f"GITHUB_REPOSITORY_ID must be {REPOSITORY_ID}")
+    if env.get("GITHUB_REPOSITORY") != REPOSITORY:
+        errors.append(f"GITHUB_REPOSITORY must be {REPOSITORY} for GitHub OIDC publication")
+    if env.get("GITHUB_REPOSITORY_ID") != REPOSITORY_ID:
+        errors.append(f"GITHUB_REPOSITORY_ID must be {REPOSITORY_ID}")
+    return errors
 
+
+def identity_violations(payload: Mapping[str, object]) -> list[str]:
+    errors = []
     if payload.get("name") != SERVER:
         errors.append(f"server.json name must be {SERVER} for GitHub OIDC publication")
     repository = payload.get("repository")
@@ -32,3 +36,9 @@ def identity_violations(payload: Mapping[str, object], env: Mapping[str, str]) -
         if repository.get(field) != value:
             errors.append(f"server.json repository.{field} must be {value}")
     return errors
+
+
+if __name__ == "__main__":
+    violations = publisher_violations(os.environ)
+    if violations:
+        raise SystemExit("\n".join(violations))

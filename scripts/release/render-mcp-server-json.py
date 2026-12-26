@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 
 from mcp_identity import REPOSITORY, bundle_url, identity_violations
@@ -17,7 +16,7 @@ class McpServerJsonRenderer:
     def run(self) -> None:
         source = self.load_json(self.args.source)
         version_bare = self.args.version.removeprefix("v")
-        errors = identity_violations(source, os.environ)
+        errors = identity_violations(source)
         if errors:
             raise ValueError("; ".join(errors))
         package_path = self.args.mcpb_package

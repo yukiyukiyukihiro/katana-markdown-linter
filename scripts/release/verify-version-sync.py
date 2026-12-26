@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-import os
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -86,7 +85,7 @@ class VersionSyncVerifier:
     def _server_identifier_violations(self) -> list[str]:
         server_json = self._read_json(Path("server.json"))
         package = self._mcpb_package(server_json)
-        errors = identity_violations(server_json, os.environ)
+        errors = identity_violations(server_json)
         expected = bundle_url(self.expected_version)
         if package["identifier"] != expected:
             errors.append(f"server.json:packages[mcpb].identifier is {package['identifier']}, expected {expected}")

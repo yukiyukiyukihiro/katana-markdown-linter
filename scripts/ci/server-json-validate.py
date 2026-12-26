@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -35,7 +34,7 @@ class ServerJsonValidator:
         self.require(payload.get("$schema") == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json", "$schema must point to the 2025-12-11 MCP Registry schema")
         name = self.string(payload.get("name"), "name")
         self.require(bool(self.NAME.fullmatch(name)), "name must match MCP Registry reverse-DNS format")
-        self.violations.extend(identity_violations(payload, os.environ))
+        self.violations.extend(identity_violations(payload))
 
         description = self.string(payload.get("description"), "description")
         self.require(0 < len(description) <= 100, "description must be 1-100 characters")
