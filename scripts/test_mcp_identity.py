@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -53,21 +54,24 @@ class ReleasePublisher(unittest.TestCase):
     def resolve(self, job, publisher):
         env = dict(os.environ, GITHUB_ACTIONS="true", GITHUB_JOB=job, **publisher)
         env.pop("GITHUB_OUTPUT", None)
+        bash = "bash"
+        if sys.platform == "win32":
+            bash = str(Path(os.environ["ProgramFiles"]) / "Git" / "bin" / "bash.exe")
         return subprocess.run(
-            ["bash", "scripts/release/resolve-release-version.sh", "workflow_dispatch"],
+            [bash, "scripts/release/resolve-release-version.sh", "workflow_dispatch"],
             env=env, capture_output=True, text=True,
         )
 
     def test_fork_can_validate_without_publishing(self):
         result = self.resolve("preflight", self.fork)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_only_the_publisher_can_prepare_release(self):
         rejected = self.resolve("release", self.fork)
         self.assertNotEqual(rejected.returncode, 0)
-        self.assertIn("GITHUB_REPOSITORY_ID", rejected.stderr)
+        self.assertIn("GITHUB_REPOSITORY_ID", rejected.stderr, rejected.stdout + rejected.stderr)
         allowed = self.resolve("release", self.publisher)
-        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
 
     def test_release_job_checks_identity_before_tagging(self):
         workflow = Path(".github/workflows/release.yml").read_text()
