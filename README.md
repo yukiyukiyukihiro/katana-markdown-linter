@@ -23,8 +23,8 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-markdown-linter/actions/workflows/test-and-build.yml"><img src="https://github.com/HiroyukiFuruno/katana-markdown-linter/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/latest"><img src="https://img.shields.io/github/v/release/HiroyukiFuruno/katana-markdown-linter" alt="Latest Release"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/workflows/test-and-build.yml"><img src="https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/latest"><img src="https://img.shields.io/github/v/release/yukiyukiyukihiro/katana-markdown-linter" alt="Latest Release"></a>
   <a href="https://crates.io/crates/katana-markdown-linter"><img src="https://img.shields.io/crates/v/katana-markdown-linter.svg" alt="crates.io"></a>
   <a href="https://www.npmjs.com/package/katana-markdown-linter"><img src="https://img.shields.io/npm/v/katana-markdown-linter.svg" alt="npm"></a>
   <a href="https://pypi.org/project/katana-markdown-linter/"><img src="https://img.shields.io/pypi/v/katana-markdown-linter.svg" alt="PyPI"></a>
@@ -116,9 +116,9 @@ kml version
 Use `npx` for one-off runs:
 
 ~~~bash
-npx --yes katana-markdown-linter@0.20.4 check README.md
-npx --yes katana-markdown-linter@0.20.4 kml-mcp --workspace-root /absolute/path/to/workspace
-bunx --package katana-markdown-linter@0.20.4 kml-mcp --workspace-root /absolute/path/to/workspace
+npx --yes katana-markdown-linter@0.20.6 check README.md
+npx --yes katana-markdown-linter@0.20.6 kml-mcp --workspace-root /absolute/path/to/workspace
+bunx --package katana-markdown-linter@0.20.6 kml-mcp --workspace-root /absolute/path/to/workspace
 ~~~
 
 ### PyPI
@@ -137,8 +137,8 @@ Use `uvx` for one-off runs without installing the launcher into your active
 environment:
 
 ~~~bash
-uvx --from katana-markdown-linter==0.20.4 kml check README.md
-uvx --from katana-markdown-linter==0.20.4 kml-mcp --workspace-root /absolute/path/to/workspace
+uvx --from katana-markdown-linter==0.20.6 kml check README.md
+uvx --from katana-markdown-linter==0.20.6 kml-mcp --workspace-root /absolute/path/to/workspace
 ~~~
 
 ### GitHub Releases
@@ -147,10 +147,10 @@ Standalone `kml` archives are attached to GitHub Releases. Choose the archive
 that matches your Rust target triple:
 
 ~~~bash
-curl -LO https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/download/v0.20.4/kml-v0.20.4-aarch64-apple-darwin.tar.gz
-curl -LO https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/download/v0.20.4/kml-v0.20.4-aarch64-apple-darwin.tar.gz.sha256
-shasum -a 256 -c kml-v0.20.4-aarch64-apple-darwin.tar.gz.sha256
-tar -xzf kml-v0.20.4-aarch64-apple-darwin.tar.gz
+curl -LO https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.20.6/kml-v0.20.6-aarch64-apple-darwin.tar.gz
+curl -LO https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.20.6/kml-v0.20.6-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c kml-v0.20.6-aarch64-apple-darwin.tar.gz.sha256
+tar -xzf kml-v0.20.6-aarch64-apple-darwin.tar.gz
 ~~~
 
 ### Homebrew
@@ -158,7 +158,7 @@ tar -xzf kml-v0.20.4-aarch64-apple-darwin.tar.gz
 Homebrew formula publication is part of the release flow. Install with:
 
 ~~~bash
-brew install HiroyukiFuruno/katana/kml
+brew install yukiyukiyukihiro/katana/kml
 ~~~
 
 ### VS Code
@@ -192,9 +192,9 @@ Markdown language server and supports custom binary paths.
 Use the repository action to run `kml` in CI without writing install steps:
 
 ~~~yaml
-- uses: actions/checkout@v5
-- uses: HiroyukiFuruno/katana-markdown-linter@v0.18.0
-  with: { version: "0.18.0", command: check, paths: "README.md\ndocs", config: .markdownlint.json }
+- uses: actions/checkout@v7
+- uses: yukiyukiyukihiro/katana-markdown-linter@v0.20.6
+  with: { version: "0.20.6", command: check, paths: "README.md\ndocs", config: .markdownlint.json }
 ~~~
 
 Pin the action tag and `version` together for reproducible runs. The action
@@ -447,9 +447,9 @@ After `v0.19.3`, the npm and PyPI wrappers can launch the same stdio server
 without a Rust toolchain:
 
 ~~~bash
-npx --yes katana-markdown-linter@0.20.4 kml-mcp --workspace-root /absolute/path/to/workspace
-bunx --package katana-markdown-linter@0.20.4 kml-mcp --workspace-root /absolute/path/to/workspace
-uvx --from katana-markdown-linter==0.20.4 kml-mcp --workspace-root /absolute/path/to/workspace
+npx --yes katana-markdown-linter@0.20.6 kml-mcp --workspace-root /absolute/path/to/workspace
+bunx --package katana-markdown-linter@0.20.6 kml-mcp --workspace-root /absolute/path/to/workspace
+uvx --from katana-markdown-linter==0.20.6 kml-mcp --workspace-root /absolute/path/to/workspace
 ~~~
 
 The server exposes text, config, rule metadata, and workspace-safe file tools:
@@ -484,20 +484,23 @@ Wrapper entrypoints are available for self-hosted remote MCP as well:
 
 ~~~bash
 KML_MCP_REMOTE_TOKEN=change-me \
-  npx --yes --package katana-markdown-linter@0.20.4 kml-mcp-remote
+  npx --yes --package katana-markdown-linter@0.20.6 kml-mcp-remote
 KML_MCP_REMOTE_TOKEN=change-me \
-  uvx --from katana-markdown-linter==0.20.4 kml-mcp-remote
+  uvx --from katana-markdown-linter==0.20.6 kml-mcp-remote
 ~~~
 
 Run `just mcp-remote-smoke` to verify bearer authentication, text-only tool
 capabilities, text diagnostics, and the request body limit.
 
 `v0.14.0` introduced a Linux MCPB bundle from GitHub Releases and MCP
-Registry metadata for the local stdio server. Build the bundle and exercise the
-bundled `kml-mcp` binary before publication:
+Registry metadata for the local stdio server. Starting with v0.20.6, update
+saved MCP Registry references to `io.github.yukiyukiyukihiro/kml`. Direct
+commands and workspace settings stay the same.
+
+Build the bundle and exercise the bundled `kml-mcp` binary before publication:
 
 ~~~bash
-just VERSION=v0.20.4 mcpb-smoke
+just VERSION=v0.20.6 mcpb-smoke
 ~~~
 
 See [MCP server documentation](docs/mcp-server.md), the

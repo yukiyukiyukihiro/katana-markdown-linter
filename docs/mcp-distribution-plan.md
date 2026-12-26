@@ -40,7 +40,7 @@ would become extra product surfaces.
 
 The source `server.json` lives at the repository root. It records:
 
-- server name: `io.github.HiroyukiFuruno/kml`
+- server name starting with v0.20.6: `io.github.yukiyukiyukihiro/kml`
 - binary: `kml-mcp`
 - transport: stdio
 - selected package: MCPB

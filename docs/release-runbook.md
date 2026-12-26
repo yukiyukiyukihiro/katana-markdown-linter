@@ -182,7 +182,7 @@ of replacing the published meaning of the same version.
 
 The release workflow generates both `target/homebrew/kml.rb` and
 `target/homebrew/kml@X.Y.Z.rb` from the verified binary assets. After the
-GitHub Release exists, the workflow updates `HiroyukiFuruno/homebrew-katana`
+GitHub Release exists, the workflow updates `yukiyukiyukihiro/homebrew-katana`
 with `HOMEBREW_KATANA_GIT_TOKEN`.
 
 Configure this repository secret before publishing:
@@ -228,8 +228,8 @@ Use these trusted publisher settings:
 
 | Registry | Project or package | Owner | Repository | Workflow filename | Environment |
 | --- | --- | --- | --- | --- | --- |
-| npm | `katana-markdown-linter` | `HiroyukiFuruno` | `katana-markdown-linter` | `release.yml` | Leave empty unless npm is configured with a GitHub environment |
-| PyPI | `katana-markdown-linter` | `HiroyukiFuruno` | `katana-markdown-linter` | `release.yml` | `pypi` |
+| npm | `katana-markdown-linter` | `yukiyukiyukihiro` | `katana-markdown-linter` | `release.yml` | Leave empty unless npm is configured with a GitHub environment |
+| PyPI | `katana-markdown-linter` | `yukiyukiyukihiro` | `katana-markdown-linter` | `release.yml` | `pypi` |
 
 ## Editor Extension Publication
 

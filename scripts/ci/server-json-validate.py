@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+from mcp_identity import bundle_url, identity_violations
 
 
 class ServerJsonValidator:
@@ -31,7 +35,7 @@ class ServerJsonValidator:
         self.require(payload.get("$schema") == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json", "$schema must point to the 2025-12-11 MCP Registry schema")
         name = self.string(payload.get("name"), "name")
         self.require(bool(self.NAME.fullmatch(name)), "name must match MCP Registry reverse-DNS format")
-        self.require(name == "io.github.HiroyukiFuruno/kml", "name must match the GitHub-owned server id")
+        self.violations.extend(identity_violations(payload, os.environ))
 
         description = self.string(payload.get("description"), "description")
         self.require(0 < len(description) <= 100, "description must be 1-100 characters")
@@ -39,13 +43,6 @@ class ServerJsonValidator:
         self.require(version == self.expected_version, "version must match the release version")
         self.require(bool(self.VERSION.fullmatch(version)), "version must be a specific semantic version")
         self.require("remotes" not in payload, "server.json must not claim remote MCP transport")
-
-        repository = payload.get("repository")
-        if not isinstance(repository, dict):
-            self.violations.append("repository must be an object")
-            return
-        self.require(repository.get("source") == "github", "repository.source must be github")
-        self.require(repository.get("url") == "https://github.com/yukiyukiyukihiro/katana-markdown-linter", "repository.url must point to the source repository")
 
     def validate_packages(self, payload: dict[str, object]) -> None:
         packages = payload.get("packages")
@@ -60,9 +57,7 @@ class ServerJsonValidator:
             return
         package = mcpb_packages[0]
         identifier = self.string(package.get("identifier"), "packages[0].identifier")
-        self.require(identifier.startswith("https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/"), "mcpb identifier must point to the GitHub Release artifact")
-        self.require("mcp" in identifier.lower(), "mcpb identifier must contain mcp")
-        self.require(identifier.endswith(".mcpb"), "mcpb identifier must end with .mcpb")
+        self.require(identifier == bundle_url(self.expected_version), "mcpb identifier must point to this release bundle")
         self.require(package.get("version") == self.expected_version, "mcpb package version must match the release version")
         file_sha256 = self.string(package.get("fileSha256"), "packages[0].fileSha256")
         self.require(bool(self.SHA256.fullmatch(file_sha256)), "mcpb fileSha256 must be a lowercase SHA-256 hex digest")

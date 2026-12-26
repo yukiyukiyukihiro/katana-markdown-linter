@@ -1,4 +1,21 @@
-# KML v0.20.5 dependency evidence
+# KML v0.20.6 dependency evidence
+
+upstream release: KAL 0.7.0 remains pinned to the published crate. Cargo
+resolved async-trait 0.1.95 and proc-macro2 1.0.112. The Zed extension shares
+the proc-macro2 update. The compiler remains TypeScript 7.1.2 and the ESLint
+parser requires TypeScript below 6.1.
+
+api migration note: The v0.20.5 release reached GitHub and Homebrew, then the
+MCP Registry rejected the former GitHub namespace. Registry users must now
+select `io.github.yukiyukiyukihiro/kml`. The command names, workspace options
+and transports are unchanged.
+
+verification evidence: The identity check rejected the old name and
+mismatched repository IDs. The v0.20.6 bundle passed rendering and validation
+with the current GitHub repository ID. Version checks also cover the crate,
+editor releases, wrappers and bundle URL.
+
+## KML v0.20.5 dependency evidence
 
 upstream release: [katana-ast-lint 0.7.0](https://github.com/yukiyukiyukihiro/katana-ast-lint/releases/tag/v0.7.0)
 was published before this update. The lockfile uses crates.io and its checksum
