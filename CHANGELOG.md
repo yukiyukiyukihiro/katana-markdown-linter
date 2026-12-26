@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.6
+
+- Change the MCP Registry name from `io.github.HiroyukiFuruno/kml` to `io.github.yukiyukiyukihiro/kml`. Update saved registry references to receive new releases. The `kml-mcp` command and workspace settings stay the same.
+- Check the GitHub repository ID, owner and versioned bundle URL before publishing the MCP metadata.
+- Refresh the Rust dependency locks for the linter and the Zed extension.
+
 ## v0.20.5
 
 - Use katana-ast-lint 0.7.0 for the test and production code. Enforce the 200-line file limit and report discarded errors.

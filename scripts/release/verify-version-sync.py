@@ -9,6 +9,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from mcp_identity import bundle_url, identity_violations
+
 
 @dataclass(frozen=True)
 class VersionCheck:
@@ -83,13 +85,11 @@ class VersionSyncVerifier:
     def _server_identifier_violations(self) -> list[str]:
         server_json = self._read_json(Path("server.json"))
         package = self._mcpb_package(server_json)
-        expected = (
-            "https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/"
-            f"v{self.expected_version}/katana-markdown-linter-{self.expected_version}.mcpb"
-        )
-        if package["identifier"] == expected:
-            return []
-        return [f"server.json:packages[mcpb].identifier is {package['identifier']}, expected {expected}"]
+        errors = identity_violations(server_json)
+        expected = bundle_url(self.expected_version)
+        if package["identifier"] != expected:
+            errors.append(f"server.json:packages[mcpb].identifier is {package['identifier']}, expected {expected}")
+        return errors
 
     def _changelog_violations(self) -> list[str]:
         changelog = self._read_text(Path("CHANGELOG.md"))

@@ -16,7 +16,7 @@ The stable schema ID is:
 Versioned schemas are available as release assets for stable dependency pinning.
 For example, `v0.18.0` is available at:
 
-<https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/download/v0.18.0/markdownlint.schema.v0.18.0.json>
+<https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.18.0/markdownlint.schema.v0.18.0.json>
 
 ### Compatibility Policy
 

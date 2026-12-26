@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from mcp_identity import REPOSITORY, bundle_url, identity_violations
+
 
 class McpServerJsonRenderer:
     def __init__(self, args: argparse.Namespace) -> None:
@@ -14,13 +16,14 @@ class McpServerJsonRenderer:
     def run(self) -> None:
         source = self.load_json(self.args.source)
         version_bare = self.args.version.removeprefix("v")
-        version = f"v{version_bare}"
+        errors = identity_violations(source)
+        if errors:
+            raise ValueError("; ".join(errors))
         package_path = self.args.mcpb_package
+        package_url = bundle_url(version_bare)
+        if self.args.repository != REPOSITORY or package_path.name != package_url.rsplit("/", 1)[1]:
+            raise ValueError(f"MCPB input must match {package_url}")
         package_sha = self.sha256(package_path)
-        package_url = (
-            f"https://github.com/{self.args.repository}/releases/download/"
-            f"{version}/{package_path.name}"
-        )
 
         source["version"] = version_bare
         package = self.mcpb_package(source)
@@ -74,7 +77,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source", default=Path("server.json"), type=Path)
     parser.add_argument(
         "--repository",
-        default="yukiyukiyukihiro/katana-markdown-linter",
+        default=REPOSITORY,
         help="GitHub owner/repository used for the release artifact URL.",
     )
     parser.add_argument("--github-output", type=Path, default=None)
