@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.20.7
+
+- Preserve paragraph text, HTML examples and ignored comments when removing duplicate link definitions. Keep multiline titles attached to the right definition.
+- Resolve reference labels across line breaks and block quotes with Unicode case folding. Respect escaped brackets, code spans and image markers.
+- Honor MD046 code block style settings. Preserve code, line endings and quote boundaries when fixing fences.
+- Recognize ATX heading limits and GFM table boundaries. Keep short rows, literal dashes and empty cells intact during table formatting.
+
 ## v0.20.6
 
 - Change the MCP Registry name from `io.github.HiroyukiFuruno/kml` to `io.github.yukiyukiyukihiro/kml`. Update saved registry references to receive new releases. The `kml-mcp` command and workspace settings stay the same.
