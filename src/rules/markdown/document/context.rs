@@ -5,8 +5,8 @@ use super::syntax::SyntaxIndex;
 use super::tables::extract_tables;
 use super::types::{DocumentContext, ParsedEmphasisSpan, SourceRange};
 use crate::rules::markdown::inline::{
-    extract_inline_html_elements, extract_inline_links, extract_reference_definitions,
-    InlineCodeSpan, InlineHtmlAttribute, InlineHtmlElement, InlineLink, ReferenceDefinition,
+    extract_inline_html_elements, extract_inline_links, InlineCodeSpan, InlineHtmlAttribute,
+    InlineHtmlElement, InlineLink, ReferenceDefinition, ReferenceIndex,
 };
 use std::path::Path;
 use std::sync::OnceLock;
@@ -99,9 +99,22 @@ impl<'a> DocumentContext<'a> {
         self.syntax.get_or_init(|| SyntaxIndex::new(self.content))
     }
 
+    pub(in crate::rules::markdown) fn indented_blocks(&self) -> &[SourceRange] {
+        self.syntax()
+            .blocks(self.content, &self.lines)
+            .map_or(&[], |syntax| syntax.indented.as_slice())
+    }
+
     pub(super) fn code_line_flags(&self) -> &[bool] {
-        self.code_line_flags
-            .get_or_init(|| build_code_line_flags(self.lines.len(), self.code_blocks()))
+        self.code_line_flags.get_or_init(|| {
+            let mut flags = build_code_line_flags(self.lines.len(), self.code_blocks());
+            for block in self.indented_blocks() {
+                let start = self.offset_to_position(block.start).0 - 1;
+                let end = self.offset_to_position(block.end.saturating_sub(1)).0;
+                flags[start..end].fill(true);
+            }
+            flags
+        })
     }
 
     pub fn headings(&self) -> &[super::Heading<'a>] {
@@ -153,22 +166,22 @@ impl<'a> DocumentContext<'a> {
     pub fn inline_links(&self) -> &[InlineLink<'a>] {
         self.inline_links
             .get_or_init(|| {
-                extract_inline_links(
-                    &self.lines,
-                    self.code_line_flags(),
-                    self.inline_code_spans(),
-                )
-                .into_iter()
-                .filter(|link| !self.has_raw_html_boundary(link.full_range))
-                .collect()
+                extract_inline_links(self)
+                    .into_iter()
+                    .filter(|link| !self.has_raw_html_boundary(link.full_range))
+                    .collect()
             })
             .as_slice()
     }
 
     pub fn reference_definitions(&self) -> &[ReferenceDefinition<'a>] {
-        self.reference_definitions
-            .get_or_init(|| extract_reference_definitions(&self.lines, self.code_line_flags()))
-            .as_slice()
+        self.references().entries()
+    }
+
+    pub(in crate::rules::markdown) fn references(&self) -> &ReferenceIndex<'a> {
+        self.reference_definitions.get_or_init(|| {
+            ReferenceIndex::new(self, super::syntax::definition_ranges(self.content))
+        })
     }
 
     pub fn links(&self) -> &[super::Link<'a>] {

@@ -19,8 +19,8 @@ use the release tag directly:
 
 ~~~yaml
 - uses: actions/checkout@v7
-- uses: yukiyukiyukihiro/katana-markdown-linter@v0.20.6
-  with: { version: "0.20.6", command: check, paths: "README.md\ndocs" }
+- uses: yukiyukiyukihiro/katana-markdown-linter@v0.20.7
+  with: { version: "0.20.7", command: check, paths: "README.md\ndocs" }
 ~~~
 
 Pin both the action tag and the crate `version` input. The action installs the
@@ -37,9 +37,9 @@ waiting for crates.io publication.
 | editor/LSP entrypoint | Deferred | `kml fmt --stdin` is editor-friendly, but a dedicated editor entrypoint should follow after distribution smoke coverage remains stable. |
 
 Standalone release archives use stable names such as
-`kml-v0.20.6-aarch64-apple-darwin.tar.gz`,
-`kml-mcp-v0.20.6-aarch64-apple-darwin.tar.gz`, and
-`kml-mcp-remote-v0.20.6-aarch64-apple-darwin.tar.gz`. Each archive ships a
+`kml-v0.20.7-aarch64-apple-darwin.tar.gz`,
+`kml-mcp-v0.20.7-aarch64-apple-darwin.tar.gz`, and
+`kml-mcp-remote-v0.20.7-aarch64-apple-darwin.tar.gz`. Each archive ships a
 neighboring `.sha256` file. The Homebrew formula is generated from the `kml`
 release assets and is published to `yukiyukiyukihiro/homebrew-katana` by the
 release workflow with `HOMEBREW_KATANA_GIT_TOKEN`. Each release updates the

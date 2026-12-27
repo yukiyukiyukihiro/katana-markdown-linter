@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 
 mod candidates;
 mod parsed;
+mod references;
+pub(super) use references::definition_ranges;
 mod semantic;
 pub(crate) use semantic::MarkdownSemanticSignature;
 
@@ -61,6 +63,19 @@ impl SyntaxIndex {
         } else {
             self.local_code_spans(content, lines).to_vec()
         }
+    }
+
+    pub(super) fn resolved_link_at(
+        &self,
+        content: &str,
+        lines: &[LineInfo<'_>],
+        offset: usize,
+    ) -> bool {
+        self.parsed(content, lines)
+            .0
+            .link_starts
+            .binary_search(&offset)
+            .is_ok()
     }
 
     pub(super) fn html_spans(&self, content: &str, lines: &[LineInfo<'_>]) -> &[SourceRange] {

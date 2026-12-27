@@ -54,7 +54,7 @@ fn column_count_diagnostic(
     meta: &OfficialRuleMeta,
 ) -> MarkdownDiagnostic {
     let range = ctx.diagnostic_range(row.range);
-    let fix_info = safe_pad_fix(row, expected_columns).map(|replacement| DiagnosticFix {
+    let fix_info = safe_pad_fix(ctx, row, expected_columns).map(|replacement| DiagnosticFix {
         start_line: range.start_line,
         start_column: range.start_column,
         end_line: range.end_line,
@@ -72,23 +72,24 @@ fn column_count_diagnostic(
     }
 }
 
-fn safe_pad_fix(row: &TableRow<'_>, expected_columns: usize) -> Option<String> {
-    if !row.safe_to_fix {
+fn safe_pad_fix(
+    ctx: &DocumentContext<'_>,
+    row: &TableRow<'_>,
+    expected_columns: usize,
+) -> Option<String> {
+    if !row.safe_to_fix || row.cells.len() >= expected_columns {
         return None;
     }
-    if row.cells.len() >= expected_columns {
-        return None;
+    /* WHY: 既存セルは組み直さず、最後の空セルを明示する区切りまで補う。 */
+    let mut result = ctx.lines()[row.line]
+        .text
+        .trim_end_matches([' ', '\t'])
+        .to_string();
+    if !row.trailing_pipe {
+        result.push_str(" |");
     }
-    let missing = expected_columns - row.cells.len();
-    let mut texts: Vec<&str> = row.cells.iter().map(|c| c.text).collect();
-    texts.extend(vec![""; missing]);
-    let inner = texts.join(" | ");
-    Some(match (row.leading_pipe, row.trailing_pipe) {
-        (true, true) => format!("| {inner} |"),
-        (true, false) => format!("| {inner}"),
-        (false, true) => format!("{inner} |"),
-        (false, false) => inner,
-    })
+    result.push_str(&"  |".repeat(expected_columns - row.cells.len()));
+    Some(result)
 }
 
 #[cfg(test)]
@@ -140,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn fix_preserves_pipe_style_no_leading_or_trailing() {
+    fn fix_uses_an_explicit_empty_last_cell_without_a_leading_pipe() {
         let rule = TableColumnCountRule;
         let diagnostics = rule.evaluate(Path::new("doc.md"), "a | b | c\n---|---|---\n1 | 2\n");
         assert_eq!(diagnostics.len(), 1);
@@ -148,7 +149,7 @@ mod tests {
             .fix_info
             .as_ref()
             .expect("short row should be fixable");
-        assert_eq!(fix.replacement, "1 | 2 | ");
+        assert_eq!(fix.replacement, "1 | 2 |  |");
     }
 
     #[test]

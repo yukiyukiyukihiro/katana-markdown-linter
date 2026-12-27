@@ -1,5 +1,6 @@
 use katana_markdown_linter::rules::markdown::{
-    DocumentContext, EmphasisStyleRule, MarkdownRule, NoReversedLinksRule, StrongStyleRule,
+    DocumentContext, EmphasisStyleRule, MarkdownRule, NoReversedLinksRule, NoSpacesInLinksRule,
+    StrongStyleRule,
 };
 use katana_markdown_linter::{LintOptions, MarkdownLinter, RuleCatalogService, RuleConfig};
 use std::collections::HashMap;
@@ -101,6 +102,9 @@ fn escaped_strong_closer_does_not_close_an_incomplete_candidate() {
         .evaluate_context(&context(source), None)
         .is_empty());
 }
+
+#[path = "inline_escape_regressions/links.rs"]
+mod links;
 
 #[path = "inline_escape_regressions/flanking.rs"]
 mod flanking;

@@ -3,65 +3,73 @@ use super::types::{DocumentContext, LineInfo, SourceRange, TableBlock, TableCell
 const MIN_DELIMITER_CELL_WIDTH: usize = 1;
 
 pub(super) fn extract_tables<'a>(ctx: &DocumentContext<'a>) -> Vec<TableBlock<'a>> {
-    let lines = ctx.lines();
-    let mut tables = Vec::new();
-    let mut index = 0;
-    while index + 1 < lines.len() {
-        let Some((header, delimiter)) = table_header(ctx, index) else {
-            index += 1;
-            continue;
-        };
-        let (rows, end) = collect_table_rows(ctx, index, header, delimiter);
-        tables.push(TableBlock {
-            start_line: index,
-            end_line: end,
-            range: SourceRange {
-                start: lines[index].content_range.start,
-                end: lines[end].full_range.end,
-            },
-            rows,
-        });
-        index = end + 1;
-    }
-    tables
+    let Some(parsed) = ctx.syntax().blocks(ctx.content(), ctx.lines()) else {
+        return Vec::new();
+    };
+    parsed
+        .tables
+        .iter()
+        .filter_map(|source| table_from_source(ctx, *source))
+        .collect()
 }
 
-fn table_header<'a>(
-    ctx: &DocumentContext<'a>,
-    index: usize,
-) -> Option<(TableRow<'a>, TableRow<'a>)> {
+fn table_from_source<'a>(ctx: &DocumentContext<'a>, source: SourceRange) -> Option<TableBlock<'a>> {
     let lines = ctx.lines();
-    if ctx.is_literal_block_line(index) || ctx.is_literal_block_line(index + 1) {
+    let start = ctx.offset_to_position(source.start).0 - 1;
+    let end = ctx.offset_to_position(source.end.checked_sub(1)?).0 - 1;
+    if end <= start
+        || !ctx.content()[lines[start].content_range.start..source.start]
+            .trim()
+            .is_empty()
+    {
         return None;
     }
-    let header = parse_table_row(index, &lines[index])?;
-    let delimiter = parse_table_row(index + 1, &lines[index + 1])?;
-    (delimiter.delimiter && header.cells.len() == delimiter.cells.len())
-        .then_some((header, delimiter))
-}
-
-fn collect_table_rows<'a>(
-    ctx: &DocumentContext<'a>,
-    index: usize,
-    header: TableRow<'a>,
-    delimiter: TableRow<'a>,
-) -> (Vec<TableRow<'a>>, usize) {
-    let lines = ctx.lines();
-    let mut rows = vec![header, delimiter];
-    let mut end = index + 1;
-    while end + 1 < lines.len() && !ctx.is_literal_block_line(end + 1) {
-        let Some(next) = parse_table_row(end + 1, &lines[end + 1]) else {
-            break;
-        };
-        rows.push(next);
-        end += 1;
+    let rows = (start..=end)
+        .map(|i| parse_table_row(i, &lines[i], i == start + 1))
+        .collect::<Option<Vec<_>>>()?;
+    if !rows[1].delimiter || rows[0].cells.len() != rows[1].cells.len() {
+        return None;
     }
-    (rows, end)
+    Some(TableBlock {
+        start_line: start,
+        end_line: end,
+        range: SourceRange {
+            start: lines[start].content_range.start,
+            end: lines[end].full_range.end,
+        },
+        rows,
+    })
 }
 
-fn parse_table_row<'a>(line_index: usize, line: &LineInfo<'a>) -> Option<TableRow<'a>> {
-    let trimmed = line.text.trim();
-    if !trimmed.contains('|') || trimmed.is_empty() {
+impl<'a> TableBlock<'a> {
+    pub(in crate::rules::markdown) fn render_rows(
+        &self,
+        ctx: &DocumentContext<'_>,
+        format: impl Fn(&TableRow<'a>) -> String,
+    ) -> Option<String> {
+        let mut output = String::new();
+        let header = ctx.lines()[self.start_line].text;
+        let prefix = &header[..header.len() - header.trim_start_matches([' ', '\t']).len()];
+        for row in &self.rows {
+            let line = &ctx.lines()[row.line];
+            output.push_str(prefix);
+            output.push_str(&format(row));
+            output.push_str(&ctx.content()[line.content_range.end..line.full_range.end]);
+        }
+        let original = &ctx.content()[self.range.start..self.range.end];
+        super::MarkdownSemanticSignature::new(original)
+            .matches(&output)
+            .then_some(output)
+    }
+}
+
+fn parse_table_row<'a>(
+    line_index: usize,
+    line: &LineInfo<'a>,
+    is_separator: bool,
+) -> Option<TableRow<'a>> {
+    let trimmed = line.text.trim_matches([' ', '\t']);
+    if trimmed.is_empty() {
         return None;
     }
     let leading_pipe = trimmed.starts_with('|');
@@ -72,7 +80,7 @@ fn parse_table_row<'a>(line_index: usize, line: &LineInfo<'a>) -> Option<TableRo
     if cells.is_empty() {
         return None;
     }
-    let delimiter = cells.iter().all(|cell| is_delimiter_cell(cell.text));
+    let delimiter = is_separator && cells.iter().all(|cell| is_delimiter_cell(cell.text));
     Some(TableRow {
         line: line_index,
         cells,
@@ -111,8 +119,8 @@ fn parse_table_cells<'a>(inner: &'a str, inner_start: usize) -> Vec<TableCell<'a
     let mut relative_start = 0;
     for end in separators.chain(std::iter::once(inner.len())) {
         let raw = &inner[relative_start..end];
-        let left_trim = raw.len() - raw.trim_start().len();
-        let text = raw.trim();
+        let left_trim = raw.len() - raw.trim_start_matches([' ', '\t']).len();
+        let text = raw.trim_matches([' ', '\t']);
         let start = cell_start + left_trim;
         cells.push(TableCell {
             text,

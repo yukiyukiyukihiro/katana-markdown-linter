@@ -3,6 +3,13 @@ use katana_markdown_linter::rules::markdown::{
 };
 use std::path::Path;
 
+#[path = "markdown_spec_regressions/atx.rs"]
+mod atx;
+#[path = "markdown_spec_regressions/precision.rs"]
+mod precision;
+#[path = "markdown_spec_regressions/references.rs"]
+mod references;
+
 fn context(content: &str) -> DocumentContext<'_> {
     DocumentContext::new(Path::new("spec.md"), content)
 }

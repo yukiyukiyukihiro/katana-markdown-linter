@@ -1,4 +1,4 @@
-use super::super::scan::{is_escaped, skip_ascii_whitespace};
+use super::super::scan::{angle_destination_end, is_escaped, skip_ascii_whitespace};
 
 pub(super) struct ParsedInlineDestination {
     pub(super) destination_start: usize,
@@ -10,22 +10,22 @@ pub(super) fn parse_inline_destination(
     line: &str,
     open_paren: usize,
 ) -> Option<ParsedInlineDestination> {
-    let close = closing_paren(line, open_paren + 1)?;
-    let raw_destination_start = skip_ascii_whitespace(line, open_paren + 1, close);
-    let (destination_start, destination_end) =
-        if line.as_bytes().get(raw_destination_start) == Some(&b'<') {
-            let destination_start = raw_destination_start + 1;
-            let destination_end = line[destination_start..close]
-                .find('>')
-                .map(|relative| destination_start + relative)
-                .unwrap_or(destination_start);
-            (destination_start, destination_end)
-        } else {
-            (
-                raw_destination_start,
-                destination_end_before_title(line, raw_destination_start, close),
-            )
-        };
+    let start = skip_ascii_whitespace(line, open_paren + 1, line.len());
+    let (destination_start, destination_end, close) = if line.as_bytes().get(start) == Some(&b'<') {
+        let end = angle_destination_end(line, start + 1)?;
+        let close = closing_paren(line, end + 1)?;
+        if end + 1 != close && !line.as_bytes()[end + 1].is_ascii_whitespace() {
+            return None;
+        }
+        (start + 1, end, close)
+    } else {
+        let close = closing_paren(line, start)?;
+        (
+            start,
+            destination_end_before_title(line, start, close),
+            close,
+        )
+    };
     Some(ParsedInlineDestination {
         destination_start,
         destination_end,
@@ -39,8 +39,8 @@ fn destination_end_before_title(line: &str, start: usize, close: usize) -> usize
     let mut nested_parens = 0usize;
     while cursor < close {
         match bytes[cursor] {
-            b'(' => nested_parens += 1,
-            b')' if nested_parens > 0 => nested_parens -= 1,
+            b'(' if !is_escaped(line, cursor) => nested_parens += 1,
+            b')' if nested_parens > 0 && !is_escaped(line, cursor) => nested_parens -= 1,
             byte if byte.is_ascii_whitespace() && nested_parens == 0 => break,
             _ => {}
         }

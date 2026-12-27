@@ -1,10 +1,9 @@
 use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
-mod indented_code;
 mod shortcut;
 
-use self::indented_code::indented_code_line_indexes;
 use self::shortcut::shortcut_references;
 use crate::rules::markdown::document::SourceRange;
+use crate::rules::markdown::inline::{normalize_label, ReferenceIndex};
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
 };
@@ -18,28 +17,24 @@ impl ConfiguredRule for ReferenceLinksImagesRule {
 
     fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD052");
-        let definitions = reference_definition_labels(ctx);
+        let definitions = ctx.references();
         let ignored_labels = ignored_labels(&settings)?;
         let include_shortcut = settings.read("shortcut_syntax", false)?;
-        let indented_code_lines = indented_code_line_indexes(ctx);
         let mut diagnostics = Vec::new();
         for link in ctx.inline_links() {
             if !link.kind.is_reference() {
                 continue;
             }
-            if indented_code_lines.contains(&link.line) {
-                continue;
-            }
             let Some(label) = link.effective_label() else {
                 continue;
             };
-            if should_report_label(label, &definitions, &ignored_labels) {
+            if should_report_label(label, definitions, &ignored_labels) {
                 diagnostics.push(diagnostic_for_range(ctx, &meta, link.full_range));
             }
         }
         if include_shortcut {
-            for shortcut in shortcut_references(ctx, &indented_code_lines) {
-                if should_report_label(shortcut.label, &definitions, &ignored_labels) {
+            for shortcut in shortcut_references(ctx) {
+                if should_report_label(shortcut.label, definitions, &ignored_labels) {
                     diagnostics.push(diagnostic_for_range(ctx, &meta, shortcut.range));
                 }
             }
@@ -56,30 +51,15 @@ fn ignored_labels(settings: &Settings<'_>) -> Result<HashSet<String>, crate::Err
         .collect())
 }
 
-fn reference_definition_labels(ctx: &DocumentContext<'_>) -> HashSet<String> {
-    ctx.reference_definitions()
-        .iter()
-        .map(|definition| normalize_label(definition.label))
-        .collect()
-}
-
 fn should_report_label(
     label: &str,
-    definitions: &HashSet<String>,
+    definitions: &ReferenceIndex<'_>,
     ignored_labels: &HashSet<String>,
 ) -> bool {
     let normalized = normalize_label(label);
     !normalized.is_empty()
-        && !definitions.contains(&normalized)
+        && definitions.get(&normalized).is_none()
         && !ignored_labels.contains(&normalized)
-}
-
-fn normalize_label(label: &str) -> String {
-    label
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
 }
 
 fn diagnostic_for_range(
@@ -119,7 +99,7 @@ mod tests {
         let rule = ReferenceLinksImagesRule;
         let content = concat!(
             "[ref][label] and ![alt][image]\n",
-            "`[ref][]`\n",
+            "`[ref][]`\n\n",
             "[label]: https://example.com\n",
             "[image]: https://example.org/image.png\n",
         );

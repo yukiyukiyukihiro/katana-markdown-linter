@@ -23,5 +23,5 @@ impl FixStage {
 }
 
 pub(super) fn preserves_meaning(rule_id: &str, safety: FixSafety) -> bool {
-    safety == FixSafety::Safe && matches!(rule_id, "MD049" | "MD050")
+    safety == FixSafety::Safe && matches!(rule_id, "MD049" | "MD050" | "MD053")
 }

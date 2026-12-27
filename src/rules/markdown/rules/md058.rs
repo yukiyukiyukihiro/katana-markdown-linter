@@ -67,10 +67,12 @@ fn table_blank_fix(
     kind: TableBlankFix,
 ) -> MarkdownDiagnostic {
     let line = &ctx.lines()[line_idx];
-    let (start_column, replacement) = match kind {
-        TableBlankFix::Before => (1, "\n".to_string()),
-        TableBlankFix::After => (line.text.len() + 1, "\n".to_string()),
+    let (start_column, preceding) = match kind {
+        TableBlankFix::Before => (1, &ctx.lines()[line_idx - 1]),
+        TableBlankFix::After => (line.text.len() + 1, line),
     };
+    let replacement =
+        ctx.content()[preceding.content_range.end..preceding.full_range.end].to_owned();
     MarkdownDiagnostic {
         file: ctx.file_path().to_path_buf(),
         severity: DiagnosticSeverity::Warning,

@@ -83,11 +83,7 @@ fn fence_blank_fix(
     meta: &OfficialRuleMeta,
     kind: FenceBlankFix,
 ) -> MarkdownDiagnostic {
-    let line = &ctx.lines()[line_idx];
-    let (start_column, replacement) = match kind {
-        FenceBlankFix::Before => (1, before_fence_blank(line.text)),
-        FenceBlankFix::After => (line.text.len() + 1, after_fence_blank(line.text)),
-    };
+    let (start_column, replacement) = blank_at_boundary(ctx, line_idx, kind);
     MarkdownDiagnostic {
         file: ctx.file_path().to_path_buf(),
         severity: DiagnosticSeverity::Warning,
@@ -110,19 +106,21 @@ fn fence_blank_fix(
     }
 }
 
-fn before_fence_blank(fence_line: &str) -> String {
-    if fence_line.trim_start().starts_with('>') {
-        ">\n".to_string()
-    } else {
-        "\n".to_string()
-    }
-}
-
-fn after_fence_blank(fence_line: &str) -> String {
-    if fence_line.trim_start().starts_with('>') {
-        "\n>".to_string()
-    } else {
-        "\n".to_string()
+fn blank_at_boundary(
+    ctx: &DocumentContext<'_>,
+    index: usize,
+    kind: FenceBlankFix,
+) -> (usize, String) {
+    let before = match kind {
+        FenceBlankFix::Before => index - 1,
+        FenceBlankFix::After => index,
+    };
+    let line = &ctx.lines()[before];
+    let newline = &ctx.content()[line.content_range.end..line.full_range.end];
+    let blank = ctx.shared_quote_prefix(before + 1);
+    match kind {
+        FenceBlankFix::Before => (1, format!("{blank}{newline}")),
+        FenceBlankFix::After => (line.text.len() + 1, format!("{newline}{blank}")),
     }
 }
 

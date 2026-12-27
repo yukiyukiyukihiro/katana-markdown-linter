@@ -1,6 +1,24 @@
 use super::types::{DocumentContext, SourceRange};
 
 impl DocumentContext<'_> {
+    pub(in crate::rules::markdown) fn shared_quote_prefix(&self, line: usize) -> &str {
+        let next = &self.lines()[line];
+        let Some(blocks) = self.syntax().blocks(self.content, &self.lines) else {
+            return "";
+        };
+        /* WHY: 直前の段落では引用記号を省略できる。次行から共有部分の字下げも引き継ぐ。 */
+        let depth = blocks.shared_quote_depth(next.content_range.start);
+        depth
+            .checked_sub(1)
+            .and_then(|last| next.text.match_indices('>').nth(last))
+            .map_or("", |(index, _)| &next.text[..=index])
+    }
+
+    pub(in crate::rules::markdown) fn resolved_link_at(&self, offset: usize) -> bool {
+        self.syntax()
+            .resolved_link_at(self.content, &self.lines, offset)
+    }
+
     pub(crate) fn literal_content_at_eof(&self) -> bool {
         self.syntax()
             .blocks(self.content, &self.lines)

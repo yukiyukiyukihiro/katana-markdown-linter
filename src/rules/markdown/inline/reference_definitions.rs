@@ -1,70 +1,103 @@
-use super::scan::{find_unescaped, skip_ascii_whitespace};
+use super::scan::{angle_destination_end, find_unescaped};
 use super::types::ReferenceDefinition;
-use crate::rules::markdown::document::{LineInfo, SourceRange};
+use crate::rules::markdown::document::{DocumentContext, SourceRange};
+use std::collections::HashMap;
 
-const MAX_REFERENCE_DEFINITION_INDENT: usize = 3;
-
-pub(in crate::rules::markdown) fn extract_reference_definitions<'a>(
-    lines: &[LineInfo<'a>],
-    code_line_flags: &[bool],
-) -> Vec<ReferenceDefinition<'a>> {
-    lines
-        .iter()
-        .enumerate()
-        .filter(|(idx, _)| !code_line_flags[*idx])
-        .filter_map(|(idx, line)| reference_definition_on_line(idx, line))
-        .collect()
+pub(in crate::rules::markdown) fn normalize_label(label: &str) -> String {
+    let label = label.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
+    unicase::UniCase::new(label).to_folded_case()
 }
 
-pub(super) fn reference_definition_on_line<'a>(
-    line_index: usize,
-    line: &LineInfo<'a>,
+#[derive(Default)]
+pub(in crate::rules::markdown) struct ReferenceIndex<'a> {
+    entries: Vec<ReferenceDefinition<'a>>,
+    first: HashMap<String, usize>,
+    duplicates: Vec<usize>,
+}
+
+impl<'a> ReferenceIndex<'a> {
+    pub(in crate::rules::markdown) fn new(
+        ctx: &DocumentContext<'a>,
+        ranges: Vec<(SourceRange, String)>,
+    ) -> Self {
+        let mut index = Self::default();
+        for (range, name) in ranges {
+            let Some(definition) = definition(ctx, range) else {
+                continue;
+            };
+            let pos = index.entries.len();
+            let first = index.first.entry(normalize_label(&name)).or_insert(pos);
+            if *first != pos {
+                index.duplicates.push(pos);
+            }
+            index.entries.push(definition);
+        }
+        index
+    }
+
+    pub(in crate::rules::markdown) fn entries(&self) -> &[ReferenceDefinition<'a>] {
+        &self.entries
+    }
+
+    pub(in crate::rules::markdown) fn get(&self, key: &str) -> Option<&ReferenceDefinition<'a>> {
+        self.first.get(key).map(|&index| &self.entries[index])
+    }
+
+    pub(in crate::rules::markdown) fn duplicates(
+        &self,
+    ) -> impl Iterator<Item = &ReferenceDefinition<'a>> {
+        self.duplicates.iter().map(|&index| &self.entries[index])
+    }
+
+    pub(in crate::rules::markdown) fn overlaps(&self, range: SourceRange) -> bool {
+        let i = self
+            .entries
+            .partition_point(|def| def.full_range.start < range.end);
+        i > 0 && self.entries[i - 1].full_range.end > range.start
+    }
+}
+
+fn definition<'a>(
+    ctx: &DocumentContext<'a>,
+    full_range: SourceRange,
 ) -> Option<ReferenceDefinition<'a>> {
-    let indent = line.text.len() - line.text.trim_start_matches(' ').len();
-    if indent > MAX_REFERENCE_DEFINITION_INDENT || line.text.as_bytes().get(indent) != Some(&b'[') {
-        return None;
-    }
-    let label_start = indent + 1;
-    let label_close = find_unescaped(line.text, label_start, b']')?;
-    if line.text.as_bytes().get(label_close + 1) != Some(&b':') {
-        return None;
-    }
-
-    let (destination_start, destination_end) = reference_destination(line.text, label_close)?;
-
+    let source = ctx.content();
+    let text = source.get(..full_range.end)?;
+    let start = full_range.start + 1;
+    let end = find_unescaped(text, start, b']')?;
+    let label_range = SourceRange { start, end };
+    let destination_range = reference_destination(text, end + 2)?;
     Some(ReferenceDefinition {
-        line: line_index,
-        label: &line.text[label_start..label_close],
-        destination: &line.text[destination_start..destination_end],
-        label_range: SourceRange {
-            start: line.content_range.start + label_start,
-            end: line.content_range.start + label_close,
-        },
-        destination_range: SourceRange {
-            start: line.content_range.start + destination_start,
-            end: line.content_range.start + destination_end,
-        },
-        full_range: line.content_range,
+        line: ctx.offset_to_position(full_range.start).0 - 1,
+        label: &source[start..end],
+        destination: &source[destination_range.start..destination_range.end],
+        label_range,
+        destination_range,
+        full_range,
     })
 }
 
-fn reference_destination(text: &str, label_close: usize) -> Option<(usize, usize)> {
-    let raw_destination_start = skip_ascii_whitespace(text, label_close + 2, text.len());
-    if raw_destination_start >= text.len() {
-        return None;
+fn reference_destination(source: &str, offset: usize) -> Option<SourceRange> {
+    let rest = source.get(offset..)?.trim_start_matches([' ', '\t']);
+    let rest = if rest.starts_with(['\r', '\n']) {
+        rest.trim_start_matches(['\n', '\r', ' ', '\t', '>'])
+    } else {
+        rest
+    };
+    let start = source.len() - rest.len();
+    if rest.starts_with('<') {
+        let end = angle_destination_end(source, start + 1)?;
+        Some(SourceRange {
+            start: start + 1,
+            end,
+        })
+    } else {
+        let len = rest
+            .find(|c: char| c.is_ascii_whitespace())
+            .unwrap_or(rest.len());
+        Some(SourceRange {
+            start,
+            end: start + len,
+        })
     }
-    Some(
-        if text.as_bytes().get(raw_destination_start) == Some(&b'<') {
-            let destination_start = raw_destination_start + 1;
-            let destination_end = text[destination_start..]
-                .find('>')
-                .map(|relative| destination_start + relative)?;
-            (destination_start, destination_end)
-        } else {
-            let destination_end = text[raw_destination_start..]
-                .find(char::is_whitespace)
-                .map_or(text.len(), |relative| raw_destination_start + relative);
-            (raw_destination_start, destination_end)
-        },
-    )
 }

@@ -8,6 +8,11 @@ use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 #[derive(Default)]
 pub(in crate::rules::markdown::document) struct ParsedSyntax {
     pub(in crate::rules::markdown::document) code_blocks: Vec<BlockRange>,
+    pub(in crate::rules::markdown::document) indented: Vec<SourceRange>,
+    pub(in crate::rules::markdown::document) tables: Vec<SourceRange>,
+    quote_starts: Vec<usize>,
+    quote_ends: Vec<usize>,
+    pub(super) link_starts: Vec<usize>,
     pub(super) code_spans: Vec<InlineCodeSpan>,
     pub(super) html_spans: Vec<SourceRange>,
     pub(in crate::rules::markdown::document) html_blocks: Vec<SourceRange>,
@@ -15,6 +20,12 @@ pub(in crate::rules::markdown::document) struct ParsedSyntax {
 }
 
 impl ParsedSyntax {
+    pub(in crate::rules::markdown::document) fn shared_quote_depth(&self, offset: usize) -> usize {
+        /* WHY: 境界で始まる引用と境界までで終わる引用は、挿入する空行を含まない。 */
+        self.quote_starts.partition_point(|&start| start < offset)
+            - self.quote_ends.partition_point(|&end| end <= offset)
+    }
+
     pub(super) fn parse(content: &str, lines: &[LineInfo<'_>]) -> (Self, SemanticIndex) {
         let mut syntax = Self::default();
         let parser = Parser::new_ext(content, COMMONMARK_OPTIONS).into_offset_iter();
@@ -37,7 +48,18 @@ impl ParsedSyntax {
         lines: &[LineInfo<'_>],
         in_fenced_code: &mut bool,
     ) {
+        let source = SourceRange {
+            start: range.start,
+            end: range.end,
+        };
         match event {
+            Event::Start(Tag::Link { .. } | Tag::Image { .. }) => {
+                self.link_starts.push(range.start)
+            }
+            Event::Start(Tag::Table(_)) => self.tables.push(source),
+            Event::Start(Tag::BlockQuote(_)) => self.quote_starts.push(range.start),
+            Event::End(TagEnd::BlockQuote(_)) => self.quote_ends.push(range.end),
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Indented)) => self.indented.push(source),
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(_))) => {
                 *in_fenced_code = true;
                 self.record_fenced_block(&range, content, lines);
@@ -47,15 +69,9 @@ impl ParsedSyntax {
                 self.fenced_code_content_at_eof = true;
             }
             Event::InlineHtml(_) | Event::Html(_) => {
-                self.html_spans.push(SourceRange {
-                    start: range.start,
-                    end: range.end,
-                });
+                self.html_spans.push(source);
             }
-            Event::Start(Tag::HtmlBlock) => self.html_blocks.push(SourceRange {
-                start: range.start,
-                end: range.end,
-            }),
+            Event::Start(Tag::HtmlBlock) => self.html_blocks.push(source),
             Event::Code(_) => self.record_code_span(&range, content, lines),
             _ => {}
         }

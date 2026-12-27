@@ -3,68 +3,77 @@ mod bracket;
 mod destination;
 mod reference;
 
-use super::reference_definitions::reference_definition_on_line;
-use super::scan::inside_code_span;
+use super::scan::{inside_code_span, is_escaped};
 use super::types::{InlineCodeSpan, InlineLink, InlineLinkKind};
 use crate::rules::markdown::document::{LineInfo, SourceRange};
+use crate::rules::markdown::DocumentContext;
 use autolink::autolinks_on_line;
 use bracket::matching_bracket;
 use destination::parse_inline_destination;
 use reference::reference_link;
 
 pub(in crate::rules::markdown) fn extract_inline_links<'a>(
-    lines: &[LineInfo<'a>],
-    code_line_flags: &[bool],
-    code_spans: &[InlineCodeSpan],
+    ctx: &DocumentContext<'a>,
 ) -> Vec<InlineLink<'a>> {
     let mut links = Vec::new();
-    for (idx, line) in lines.iter().enumerate() {
-        if code_line_flags[idx] {
+    let spans = ctx.inline_code_spans();
+    for (idx, line) in ctx.lines().iter().enumerate() {
+        if ctx.is_code_line(idx) || ctx.references().overlaps(line.content_range) {
             continue;
         }
-        links.extend(markdown_links_on_line(idx, line, code_spans));
-        if reference_definition_on_line(idx, line).is_none() {
-            links.extend(autolinks_on_line(idx, line, code_spans));
-        }
+        links.extend(markdown_links_on_line(ctx, idx, line, spans));
+        links.extend(autolinks_on_line(idx, line, spans));
     }
     links.sort_by_key(|link| link.full_range.start);
     links
 }
 
 fn markdown_links_on_line<'a>(
+    ctx: &DocumentContext<'a>,
     line_index: usize,
     line: &LineInfo<'a>,
     code_spans: &[InlineCodeSpan],
 ) -> Vec<InlineLink<'a>> {
     let mut links = Vec::new();
     let mut cursor = 0;
-    while cursor < line.text.len() {
-        let Some((full_start_local, text_open_local, image)) =
-            next_link_open(line, code_spans, cursor)
-        else {
-            break;
-        };
-        let Some(text_close_local) = matching_bracket(line.text, text_open_local) else {
+    while let Some((full_start_local, text_open_local, image)) =
+        next_link_open(line, code_spans, cursor)
+    {
+        let Some(text_close_local) = matching_bracket(line, text_open_local, code_spans) else {
             cursor = text_open_local + 1;
             continue;
         };
-        let after_text = text_close_local + 1;
-        if let Some(link) = link_after_text(
+        cursor = text_close_local + 1;
+        let Some(link) = link_after_text(
             line_index,
             line,
             full_start_local,
             text_open_local + 1,
             text_close_local,
-            after_text,
+            cursor,
             image,
-        ) {
+        ) else {
+            continue;
+        };
+        if !overlaps_next_link(ctx, &link, line.content_range.start + cursor) {
             cursor = link.full_range.end - line.content_range.start;
             links.push(link);
-            continue;
         }
-        cursor = after_text;
     }
     links
+}
+
+fn overlaps_next_link(
+    ctx: &DocumentContext<'_>,
+    link: &InlineLink<'_>,
+    label_start: usize,
+) -> bool {
+    link.kind.is_reference()
+        && matches!(
+            ctx.content().as_bytes().get(link.full_range.end),
+            Some(b'[' | b'(')
+        )
+        && ctx.resolved_link_at(label_start)
 }
 
 fn link_after_text<'a>(
@@ -112,10 +121,11 @@ fn next_link_open(
             scan += 1;
             continue;
         }
-        if bytes[scan] == b'!' && bytes.get(scan + 1) == Some(&b'[') {
+        if bytes[scan] == b'!' && bytes.get(scan + 1) == Some(&b'[') && !is_escaped(line.text, scan)
+        {
             return Some((scan, scan + 1, true));
         }
-        if bytes[scan] == b'[' {
+        if bytes[scan] == b'[' && !is_escaped(line.text, scan) {
             return Some((scan, scan, false));
         }
         scan += 1;

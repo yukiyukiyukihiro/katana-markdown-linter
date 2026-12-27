@@ -528,7 +528,7 @@ dependencies = [
 
 [[package]]
 name = "katana-markdown-linter"
-version = "0.20.6"
+version = "0.20.7"
 dependencies = [
  "axum",
  "glob",
@@ -543,6 +543,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing-subscriber",
+ "unicase",
  "unicode-width",
 ]
 

@@ -1,5 +1,5 @@
 use crate::rules::markdown::inline::{
-    InlineCodeSpan, InlineEmphasisKind, InlineHtmlElement, InlineLink, ReferenceDefinition,
+    InlineCodeSpan, InlineEmphasisKind, InlineHtmlElement, InlineLink, ReferenceIndex,
 };
 use std::path::Path;
 use std::sync::OnceLock;
@@ -116,7 +116,7 @@ pub struct DocumentContext<'a> {
     pub(super) inline_code_spans: OnceLock<Vec<InlineCodeSpan>>,
     pub(super) inline_html_elements: OnceLock<Vec<InlineHtmlElement<'a>>>,
     pub(super) inline_links: OnceLock<Vec<InlineLink<'a>>>,
-    pub(super) reference_definitions: OnceLock<Vec<ReferenceDefinition<'a>>>,
+    pub(super) reference_definitions: OnceLock<ReferenceIndex<'a>>,
     pub(super) links: OnceLock<Vec<Link<'a>>>,
     pub(super) tables: OnceLock<Vec<TableBlock<'a>>>,
     #[cfg(test)]

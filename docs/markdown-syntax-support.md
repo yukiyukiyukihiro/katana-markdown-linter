@@ -5,7 +5,7 @@ same implementation across the library, CLI, formatter, LSP, and MCP entrypoints
 
 ## Specification baseline
 
-The following primary sources were checked on October 29, 2026:
+The published specifications still match the kml baseline as of December 27, 2026.
 
 | Source | Published version | Scope |
 | --- | --- | --- |
@@ -20,9 +20,9 @@ Markdown construct can still produce a configured style diagnostic.
 ## Shared boundaries
 
 `DocumentContext` owns source positions and caches syntax information. The
-`pulldown-cmark` adapter supplies fenced-code and multiline inline-code boundaries,
-including container boundaries. Paired single-line backticks use the shared
-source scanner when no fence or unmatched run requires block parsing. Source adapters retain the
+`pulldown-cmark` adapter identifies fenced and indented code blocks, GFM tables,
+and multiline inline code. Paired single-line backticks use the shared
+source scanner when block parsing is unnecessary. Source adapters retain the
 original heading and table-cell byte ranges. Individual lint rules consume this
 context rather than maintain their own backtick state machines. Escape parity and
 delimiter lookup are shared source operations. Reversed-link repair candidates
@@ -41,10 +41,28 @@ An unmatched backtick still conservatively protects the remainder of its line
 from automatic edits. This is an existing kml safety policy, not a claim that
 CommonMark renders an unmatched backtick as code.
 
-The regression suite covers escaped table pipes, tab-separated ATX headings,
-fence indentation, closing-fence suffixes, multiline code, escaped backticks,
-and source ranges for Unicode and CRLF input. kml does not claim complete
-CommonMark, GFM, or GitHub renderer conformance.
+The regression suite covers these source boundaries. Full renderer conformance
+is outside its scope.
+
+- [ATX headings](https://spec.commonmark.org/0.31.2/#atx-headings) use one to
+  six opening hashes. Spacing checks respect tabs and escaped closing hashes.
+- [Indented code](https://spec.commonmark.org/0.31.2/#indented-code-blocks)
+  can include blank lines. A paragraph with a hanging indent stays prose.
+  Fence conversions preserve code and line endings. Ambiguous conversions
+  keep their diagnostic without an automatic edit.
+- [Link text](https://spec.commonmark.org/0.31.2/#links) can contain brackets
+  inside code spans. Escapes and angle-bracket destinations retain their
+  source ranges, including in Unicode input.
+- [Link reference definitions](https://spec.commonmark.org/0.31.2/#link-reference-definitions)
+  can span lines and occur inside block quotes. Labels use Unicode case folding
+  and normalized whitespace. The first definition supplies the destination.
+  MD053 respects ignored labels, including `//` comments by default, and
+  checks that removing a duplicate preserves the parsed document.
+  MD054 leaves multiline definitions in place when suggesting inline links.
+- [GFM tables](https://github.github.com/gfm/#tables-extension-) can have
+  short body rows without pipes. A new block ends the table even when it
+  contains a pipe. Table style fixes compare parsed content before and after
+  formatting and preserve each row's line ending.
 
 ## Fix responsibilities
 
@@ -76,7 +94,7 @@ separate from rule-driven layout fixes.
 - Run `just markdown-spec-check` for shared syntax and fix-boundary regressions.
 - Run `just document-answer-fix` for independently reviewed document answers,
   repeated fix stability, and remaining safe-fix diagnostics. The corpus contains
-  270 documents: 200 public samples and 70 original composite documents. Manifest
+  272 documents (200 public samples and 72 original composite documents). Manifest
   validation rejects duplicate IDs and ambiguous input/answer mappings before
   launching kml. Temporary execution filenames use a shared ordinal allocator,
   independently of logical IDs, so case-folding filesystems cannot merge samples.

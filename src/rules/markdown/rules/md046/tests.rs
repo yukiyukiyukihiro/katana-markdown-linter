@@ -38,7 +38,7 @@ fn fix_converts_indented_block_to_fenced() {
 
 #[test]
 fn two_separate_indented_blocks_produce_two_diagnostics() {
-    let content = "```rust\nfn x() {}\n```\n\n    block one\n\n    block two\n";
+    let content = "```rust\nfn x() {}\n```\n\n    block one\n\nText\n\n    block two\n";
     let results = MarkdownLinter::lint(content, &LintOptions::default()).expect("lint runs");
     let md046: Vec<_> = results.iter().filter(|r| r.rule_id == "MD046").collect();
 

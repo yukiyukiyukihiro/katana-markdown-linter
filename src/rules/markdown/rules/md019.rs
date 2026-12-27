@@ -1,11 +1,10 @@
+use crate::rules::markdown::document::atx_prefix;
 use crate::rules::markdown::helpers::RuleHelpers;
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
     RuleConfig,
 };
 use std::path::Path;
-
-const DOUBLE_SPACE_WIDTH: usize = 2;
 
 /// MD019 / no-multiple-space-atx — Multiple spaces after hash on ATX heading.
 pub struct NoMultipleSpaceAtxRule;
@@ -32,18 +31,18 @@ impl MarkdownRule for NoMultipleSpaceAtxRule {
         let meta = self.official_meta().expect("always Some for MD019");
         let mut diagnostics = Vec::new();
         for (i, line) in ctx.lines().iter().enumerate() {
-            if ctx.is_code_line(i) {
+            if ctx.is_literal_block_line(i) {
                 continue;
             }
             let line = line.text;
-            let Some((indent, hash_count)) = multiple_space_heading(line) else {
+            let Some((indent, hash_count, spaces)) = multiple_space_heading(line) else {
                 continue;
             };
             let fix = crate::rules::markdown::types::DiagnosticFix {
                 start_line: i + 1,
                 start_column: indent + hash_count + 1,
                 end_line: i + 1,
-                end_column: indent + hash_count + DOUBLE_SPACE_WIDTH + 1,
+                end_column: indent + hash_count + spaces + 1,
                 replacement: " ".to_string(),
             };
             RuleHelpers::push_diag_with_fix(
@@ -60,11 +59,11 @@ impl MarkdownRule for NoMultipleSpaceAtxRule {
     }
 }
 
-fn multiple_space_heading(line: &str) -> Option<(usize, usize)> {
-    let trimmed = line.trim_start();
-    let hash_count = trimmed.chars().take_while(|c| *c == '#').count();
-    let has_spaces = trimmed
-        .get(hash_count..)
-        .is_some_and(|rest| rest.starts_with("  "));
-    (hash_count > 0 && has_spaces).then_some((line.len() - trimmed.len(), hash_count))
+fn multiple_space_heading(line: &str) -> Option<(usize, usize, usize)> {
+    let (indent, hash_count) = atx_prefix(line)?;
+    let spaces = line[indent + hash_count..]
+        .bytes()
+        .take_while(|byte| *byte == b' ')
+        .count();
+    (spaces > 1).then_some((indent, hash_count, spaces))
 }

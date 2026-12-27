@@ -1,8 +1,8 @@
+use crate::rules::markdown::inline::normalize_label;
 use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
 };
-use std::collections::HashMap;
 
 /// MD054 / link-style — Link style.
 pub struct LinkStyleRule;
@@ -15,19 +15,15 @@ impl ConfiguredRule for LinkStyleRule {
             return Ok(Vec::new());
         }
 
-        let definitions = link_definitions(ctx);
-        if !has_mixed_link_styles(ctx, &definitions) {
-            return Ok(Vec::new());
-        }
-
+        let allow_inline = settings.read("inline", true)?;
         let meta = self.official_meta().expect("always Some for MD054");
-        Ok(collect_collapsed(ctx, &definitions, &meta))
+        Ok(collect_collapsed(ctx, allow_inline, &meta))
     }
 }
 
 fn collect_collapsed(
     ctx: &DocumentContext<'_>,
-    definitions: &HashMap<String, String>,
+    allow_inline: bool,
     meta: &OfficialRuleMeta,
 ) -> Vec<MarkdownDiagnostic> {
     let mut diagnostics = Vec::new();
@@ -39,12 +35,15 @@ fn collect_collapsed(
         let Some(label) = reference.effective_label() else {
             continue;
         };
+        let Some(def) = ctx.references().get(&normalize_label(label)) else {
+            continue;
+        };
         let range = ctx.diagnostic_range(reference.full_range);
         diagnostics.push(collapsed_diagnostic(
             ctx,
             range,
-            label,
-            definitions.get(&label.to_lowercase()),
+            &ctx.content()[reference.full_range.start..reference.full_range.end - 2],
+            inline_target(ctx, def, allow_inline),
             meta,
         ));
     }
@@ -52,21 +51,11 @@ fn collect_collapsed(
     diagnostics
 }
 
-fn has_mixed_link_styles(ctx: &DocumentContext<'_>, definitions: &HashMap<String, String>) -> bool {
-    let has_inline = ctx.inline_links().iter().any(|link| link.kind.is_inline());
-    let has_reference = !definitions.is_empty()
-        || ctx
-            .inline_links()
-            .iter()
-            .any(|link| link.kind.is_reference());
-    has_inline && has_reference
-}
-
 fn collapsed_diagnostic(
     ctx: &DocumentContext<'_>,
     range: crate::rules::markdown::DiagnosticRange,
-    label: &str,
-    destination: Option<&String>,
+    link_text: &str,
+    destination: Option<&str>,
     meta: &OfficialRuleMeta,
 ) -> MarkdownDiagnostic {
     let fix_info = destination.map(|destination| crate::rules::markdown::types::DiagnosticFix {
@@ -74,7 +63,7 @@ fn collapsed_diagnostic(
         start_column: range.start_column,
         end_line: range.end_line,
         end_column: range.end_column,
-        replacement: format!("[{label}]({destination})"),
+        replacement: format!("{link_text}({destination})"),
     });
     MarkdownDiagnostic {
         file: ctx.file_path().to_path_buf(),
@@ -87,17 +76,17 @@ fn collapsed_diagnostic(
     }
 }
 
-fn link_definitions(ctx: &DocumentContext<'_>) -> HashMap<String, String> {
-    let mut definitions = HashMap::new();
-    for definition in ctx.reference_definitions() {
-        if !definition.label.is_empty() && !definition.destination.is_empty() {
-            definitions.insert(
-                definition.label.to_lowercase(),
-                definition.destination.to_string(),
-            );
-        }
+fn inline_target<'a>(
+    ctx: &DocumentContext<'a>,
+    def: &crate::rules::markdown::ReferenceDefinition<'_>,
+    allow_inline: bool,
+) -> Option<&'a str> {
+    if !allow_inline || def.full_range.end > ctx.lines()[def.line].content_range.end {
+        return None;
     }
-    definitions
+    let target =
+        ctx.content()[def.label_range.end + 2..def.full_range.end].trim_matches([' ', '\t']);
+    (!crate::rules::markdown::inline::is_escaped(target, target.len())).then_some(target)
 }
 
 #[cfg(test)]
@@ -117,7 +106,7 @@ mod tests {
         };
         let diagnostics = rule.evaluate_configured(
             Path::new("doc.md"),
-            "[inline](target)\n[ref][]\n[ref]: https://example.com\n",
+            "[inline](target)\n[ref][]\n\n[ref]: https://example.com\n",
             Some(&config),
         );
 
@@ -134,7 +123,7 @@ mod tests {
         let rule = LinkStyleRule;
         let diagnostics = rule.evaluate(
             Path::new("doc.md"),
-            "[inline](target)\n[ref][]\n[ref]: https://example.com\n",
+            "[inline](target)\n[ref][]\n\n[ref]: https://example.com\n",
         );
 
         assert!(diagnostics.is_empty());

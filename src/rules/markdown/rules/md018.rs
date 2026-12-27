@@ -1,3 +1,4 @@
+use crate::rules::markdown::document::atx_prefix;
 use crate::rules::markdown::helpers::RuleHelpers;
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
@@ -34,14 +35,12 @@ impl MarkdownRule for NoMissingSpaceAtxRule {
                 continue;
             }
             let line = line.text;
-            let trimmed = line.trim_start();
-            if trimmed.starts_with('#') && !RuleHelpers::is_atx_heading(trimmed) {
-                let hash_count = trimmed.chars().take_while(|c| *c == '#').count();
+            if let Some(column) = missing_space_column(line) {
                 let fix = crate::rules::markdown::types::DiagnosticFix {
                     start_line: i + 1,
-                    start_column: line.len() - trimmed.len() + hash_count + 1,
+                    start_column: column,
                     end_line: i + 1,
-                    end_column: line.len() - trimmed.len() + hash_count + 1,
+                    end_column: column,
                     replacement: " ".to_string(),
                 };
                 RuleHelpers::push_diag_with_fix(
@@ -57,4 +56,10 @@ impl MarkdownRule for NoMissingSpaceAtxRule {
         }
         diagnostics
     }
+}
+
+fn missing_space_column(line: &str) -> Option<usize> {
+    let (indent, hash_count) = atx_prefix(line)?;
+    let offset = indent + hash_count;
+    (!matches!(line.as_bytes().get(offset)?, b' ' | b'\t')).then_some(offset + 1)
 }
