@@ -13,7 +13,7 @@ fn lint_reports_table_rules() {
 
 #[test]
 fn lint_reports_style_and_link_variants() {
-    let content = "No heading here.\n\n```rust\ncode\n```\n~~~\ncode\n~~~\n    indented\n*em* and _em_\n**strong** and __strong__\nmarkdownlint and github\nlink [fragment](#frag)\n[ref][]\n[dup]: https://example.com\n[dup]: https://example.com/2\ninline [link](https://example.com)\n| a | b |\n|---|---\n  c | d\n";
+    let content = "No heading here.\n\n```rust\ncode\n```\n~~~\ncode\n~~~\n    indented\n*em* and _em_\n**strong** and __strong__\nmarkdownlint and github\nlink [fragment](#frag)\n[ref][]\n\n[dup]: https://example.com\n[dup]: https://example.com/2\ninline [link](https://example.com)\n| a | b |\n|---|---\n  c | d\n";
     let options = LintOptions::default();
     let results = MarkdownLinter::lint(content, &options).expect("lint should succeed");
     assert!(results.iter().any(|result| result.rule_id == "MD046"));
@@ -28,7 +28,7 @@ fn lint_reports_style_and_link_variants() {
 
 #[test]
 fn lint_reports_configured_proper_names_and_link_style() {
-    let content = "markdownlint and github\n[inline](target)\n[ref][]\n[ref]: target\n";
+    let content = "markdownlint and github\n[inline](target)\n[ref][]\n\n[ref]: target\n";
     let mut options = LintOptions::default();
     options.rules.insert(
         "MD044".to_string(),

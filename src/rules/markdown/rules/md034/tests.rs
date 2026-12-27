@@ -91,7 +91,7 @@ fn ignores_urls_inside_shared_contexts() {
     let content = concat!(
         "[inline](https://example.com)\n",
         "(reversed)[https://example.org]\n",
-        "`https://example.invalid`\n",
+        "`https://example.invalid`\n\n",
         "[ref]: https://example.net\n",
         "<a href=\"https://example.jp\">link</a>\n",
     );

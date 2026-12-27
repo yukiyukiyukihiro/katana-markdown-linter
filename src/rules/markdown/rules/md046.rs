@@ -1,12 +1,11 @@
-use crate::rules::markdown::rules::list_context::ListContext;
 use crate::rules::markdown::{
-    DiagnosticFix, DiagnosticRange, DiagnosticSeverity, DocumentContext, MarkdownDiagnostic,
-    MarkdownRule, OfficialRuleMeta, RuleConfig,
+    DiagnosticFix, DiagnosticSeverity, DocumentContext, LineInfo, MarkdownDiagnostic, MarkdownRule,
+    OfficialRuleMeta, RuleConfig, SourceRange,
 };
 use std::path::Path;
 
 const INDENTED_CODE_PREFIX: &str = "    ";
-const FENCE_MARKER: &str = "```";
+const MIN_FENCE_WIDTH: usize = 3;
 
 /// MD046 / code-block-style — Code block style.
 pub struct CodeBlockStyleRule;
@@ -28,136 +27,99 @@ impl MarkdownRule for CodeBlockStyleRule {
     fn evaluate_context(
         &self,
         ctx: &DocumentContext<'_>,
-        _config: Option<&RuleConfig>,
+        config: Option<&RuleConfig>,
     ) -> Vec<MarkdownDiagnostic> {
         let meta = self.official_meta().expect("always Some for MD046");
 
-        if ctx.code_blocks().is_empty() {
-            return Vec::new();
+        let style = config
+            .and_then(|c| c.properties.get("style"))
+            .map(String::as_str);
+        let first_indented = ctx.indented_blocks().first().is_some_and(|indented| {
+            ctx.code_blocks()
+                .first()
+                .is_none_or(|fence| indented.start < fence.range.start)
+        });
+        if style == Some("indented") || (style != Some("fenced") && first_indented) {
+            return ctx
+                .code_blocks()
+                .iter()
+                .map(|block| code_block_diagnostic(ctx, &meta, block.range, None))
+                .collect();
         }
-
-        indented_code_block_groups(ctx)
-            .into_iter()
-            .map(|group| code_block_diagnostic(ctx, &meta, group))
+        ctx.indented_blocks()
+            .iter()
+            .map(|&block| indented_diagnostic(ctx, &meta, block))
             .collect()
     }
+}
+
+fn indented_diagnostic(
+    ctx: &DocumentContext<'_>,
+    meta: &OfficialRuleMeta,
+    block: SourceRange,
+) -> MarkdownDiagnostic {
+    let (start, column) = ctx.offset_to_position(block.start);
+    let end = ctx.offset_to_position(block.end - 1).0;
+    let lines = &ctx.lines()[start - 1..end];
+    let range = SourceRange {
+        start: lines[0].content_range.start,
+        end: lines[lines.len() - 1].content_range.end,
+    };
+    /* WHY: コンテナの字下げやタブを削るとブロックの所属が変わる。 */
+    let replacement = (column == INDENTED_CODE_PREFIX.len() + 1)
+        .then(|| build_fenced_replacement(ctx, lines))
+        .flatten();
+    code_block_diagnostic(ctx, meta, range, replacement)
 }
 
 fn code_block_diagnostic(
     ctx: &DocumentContext<'_>,
     meta: &OfficialRuleMeta,
-    (start_line, end_line, last_line_len, block_lines): (usize, usize, usize, Vec<&str>),
+    source: SourceRange,
+    replacement: Option<String>,
 ) -> MarkdownDiagnostic {
-    let replacement = build_fenced_replacement(&block_lines);
+    let range = ctx.diagnostic_range(source);
+    let fix_info = replacement.map(|replacement| DiagnosticFix {
+        start_line: range.start_line,
+        start_column: range.start_column,
+        end_line: range.end_line,
+        end_column: range.end_column,
+        replacement,
+    });
     MarkdownDiagnostic {
         file: ctx.file_path().to_path_buf(),
         severity: DiagnosticSeverity::Warning,
-        range: DiagnosticRange {
-            start_line,
-            start_column: 1,
-            end_line,
-            end_column: last_line_len + 1,
-        },
+        range,
         message: meta.description.to_string(),
         rule_id: meta.code.to_string(),
         official_meta: Some(meta.clone()),
-        fix_info: Some(DiagnosticFix {
-            start_line,
-            start_column: 1,
-            end_line,
-            end_column: last_line_len + 1,
-            replacement,
-        }),
+        fix_info,
     }
 }
 
-fn indented_code_block_groups<'a>(
-    ctx: &'a DocumentContext<'_>,
-) -> Vec<(usize, usize, usize, Vec<&'a str>)> {
-    let mut groups: Vec<(usize, usize, usize, Vec<&str>)> = Vec::new();
-    let mut current: Option<(usize, usize, usize, Vec<&str>)> = None;
-
-    for (idx, line) in ctx.lines().iter().enumerate() {
-        if is_indented_code_line(ctx, idx, line.text) {
-            if let Some(ref mut grp) = current {
-                grp.1 = line.number;
-                grp.2 = line.text.len();
-                grp.3.push(line.text);
-            } else {
-                current = Some((line.number, line.number, line.text.len(), vec![line.text]));
-            }
-        } else if let Some(grp) = current.take() {
-            groups.push(grp);
+fn build_fenced_replacement(ctx: &DocumentContext<'_>, lines: &[LineInfo<'_>]) -> Option<String> {
+    let newline = |line: &LineInfo<'_>| {
+        let ending = &ctx.content()[line.content_range.end..line.full_range.end];
+        if ending.is_empty() {
+            "\n"
+        } else {
+            ending
         }
-    }
-    if let Some(grp) = current.take() {
-        groups.push(grp);
-    }
-    groups
-}
-
-fn build_fenced_replacement(lines: &[&str]) -> String {
-    let content_len: usize = lines
-        .iter()
-        .map(|line| line.len().saturating_sub(INDENTED_CODE_PREFIX.len()) + 1)
-        .sum();
-    let mut result = String::with_capacity(FENCE_MARKER.len() + content_len + FENCE_MARKER.len());
-    result.push_str(FENCE_MARKER);
+    };
+    let mut width = MIN_FENCE_WIDTH;
+    let mut body = String::new();
     for line in lines {
-        result.push('\n');
-        result.push_str(line.strip_prefix(INDENTED_CODE_PREFIX).unwrap_or(line));
+        let text = line
+            .text
+            .strip_prefix(INDENTED_CODE_PREFIX)
+            .or_else(|| line.text.bytes().all(|b| b == b' ').then_some(""))?;
+        let run = text.trim_start().bytes().take_while(|&b| b == b'`').count();
+        width = width.max(run + 1);
+        body.push_str(text);
+        body.push_str(newline(line));
     }
-    result.push('\n');
-    result.push_str(FENCE_MARKER);
-    result
-}
-
-fn is_indented_code_line(ctx: &DocumentContext<'_>, line_index: usize, line: &str) -> bool {
-    if ctx.is_code_line(line_index)
-        || !line.starts_with(INDENTED_CODE_PREFIX)
-        || line.trim().is_empty()
-    {
-        return false;
-    }
-    if is_definition_list_continuation(ctx, line_index) {
-        return false;
-    }
-    if ListContext::is_paragraph_continuation(ctx, line_index) {
-        return false;
-    }
-    !is_list_marker_line(&line[INDENTED_CODE_PREFIX.len()..])
-}
-
-fn is_definition_list_continuation(ctx: &DocumentContext<'_>, line_index: usize) -> bool {
-    if line_index == 0 {
-        return false;
-    }
-    for previous_index in (0..line_index).rev() {
-        let previous = ctx.lines()[previous_index].text;
-        if previous.trim().is_empty()
-            || previous.starts_with(INDENTED_CODE_PREFIX)
-            || ctx.is_code_line(previous_index)
-        {
-            continue;
-        }
-        return previous.trim_start().starts_with(':');
-    }
-    false
-}
-
-fn is_list_marker_line(s: &str) -> bool {
-    let s = s.trim_start();
-    if s.starts_with("- ")
-        || s.starts_with("* ")
-        || s.starts_with("+ ")
-        || s == "-"
-        || s == "*"
-        || s == "+"
-    {
-        return true;
-    }
-    let num_end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(0);
-    num_end > 0 && (s[num_end..].starts_with(". ") || s[num_end..].starts_with(") "))
+    let fence = "`".repeat(width);
+    Some(format!("{fence}{}{body}{fence}", newline(&lines[0])))
 }
 
 #[cfg(test)]

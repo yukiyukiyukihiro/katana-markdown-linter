@@ -3511,7 +3511,7 @@
       "check_pass": [
         {
           "name": "default_allows_collapsed_reference",
-          "source": "[inline](target)\n[ref][]\n[ref]: target\n",
+          "source": "[inline](target)\n[ref][]\n\n[ref]: target\n",
           "expected": null
         },
         {
@@ -3528,7 +3528,7 @@
       "check_fail": [
         {
           "name": "collapsed_reference_when_disabled",
-          "source": "[inline](target)\n[ref][]\n[ref]: target\n",
+          "source": "[inline](target)\n[ref][]\n\n[ref]: target\n",
           "expected": "MD054",
           "config": {
             "MD054": {
@@ -3540,8 +3540,8 @@
       "fix": [
         {
           "name": "inline_collapsed_reference_when_disabled",
-          "source": "[inline](target)\n[ref][]\n[ref]: target\n",
-          "expected": "[inline](target)\n[ref](target)\n[ref]: target\n",
+          "source": "[inline](target)\n[ref][]\n\n[ref]: target\n",
+          "expected": "[inline](target)\n[ref](target)\n\n[ref]: target\n",
           "config": {
             "MD054": {
               "collapsed": false

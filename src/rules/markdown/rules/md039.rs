@@ -51,7 +51,7 @@ impl MarkdownRule for NoSpacesInLinksRule {
                 message: meta.description.to_string(),
                 rule_id: meta.code.to_string(),
                 official_meta: Some(meta.clone()),
-                fix_info: Some(trimmed_link_fix(fix_range, trimmed)),
+                fix_info: trimmed_link_fix(fix_range, trimmed),
             });
         }
         diagnostics
@@ -61,14 +61,17 @@ impl MarkdownRule for NoSpacesInLinksRule {
 fn trimmed_link_fix(
     range: crate::rules::markdown::DiagnosticRange,
     trimmed: &str,
-) -> crate::rules::markdown::types::DiagnosticFix {
-    crate::rules::markdown::types::DiagnosticFix {
+) -> Option<crate::rules::markdown::types::DiagnosticFix> {
+    if crate::rules::markdown::inline::is_escaped(trimmed, trimmed.len()) {
+        return None;
+    }
+    Some(crate::rules::markdown::types::DiagnosticFix {
         start_line: range.start_line,
         start_column: range.start_column,
         end_line: range.end_line,
         end_column: range.end_column,
         replacement: trimmed.to_string(),
-    }
+    })
 }
 
 #[cfg(test)]

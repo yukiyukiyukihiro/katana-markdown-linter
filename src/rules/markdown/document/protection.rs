@@ -1,6 +1,11 @@
 use super::types::{DocumentContext, SourceRange};
 
 impl DocumentContext<'_> {
+    pub(in crate::rules::markdown) fn resolved_link_at(&self, offset: usize) -> bool {
+        self.syntax()
+            .resolved_link_at(self.content, &self.lines, offset)
+    }
+
     pub(crate) fn literal_content_at_eof(&self) -> bool {
         self.syntax()
             .blocks(self.content, &self.lines)

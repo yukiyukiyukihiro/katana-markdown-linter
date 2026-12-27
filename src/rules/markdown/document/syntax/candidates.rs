@@ -30,10 +30,16 @@ impl ParseCandidates {
                 .any(|(offset, _)| could_start_block(offset))
         };
         Self {
-            blocks: html_blocks || fences(),
+            blocks: html_blocks || fences() || has_indentation_or_table(content),
             html,
         }
     }
+}
+
+fn has_indentation_or_table(content: &str) -> bool {
+    content.contains("    ")
+        || content.contains('\t')
+        || (content.contains('|') && content.contains('-'))
 }
 
 fn could_begin_html(after_angle: &[u8]) -> bool {

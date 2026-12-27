@@ -16,34 +16,12 @@ pub(super) fn safe_fix<'a>(
         ConfiguredStyle::Style(style) => style,
         ConfiguredStyle::Any => closest_style(ctx, table),
     };
-    let mut replacement = format_table(table, style);
-    if ctx.content()[table.range.start..table.range.end].ends_with('\n') {
-        replacement.push('\n');
-    }
-    Some(replacement)
-}
-
-fn format_table(table: &TableBlock<'_>, style: TableStyle) -> String {
-    match style {
-        TableStyle::Aligned => table
-            .rows
-            .iter()
-            .map(|row| format_aligned_row(table, row))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        TableStyle::Compact => table
-            .rows
-            .iter()
-            .map(|row| format_simple_row(row, " "))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        TableStyle::Tight => table
-            .rows
-            .iter()
-            .map(|row| format_simple_row(row, ""))
-            .collect::<Vec<_>>()
-            .join("\n"),
-    }
+    let widths = (style == TableStyle::Aligned).then(|| column_widths(table));
+    table.render_rows(ctx, |row| match &widths {
+        Some(widths) => format_aligned_row(widths, row),
+        None if style == TableStyle::Tight => format_simple_row(row, ""),
+        None => format_simple_row(row, " "),
+    })
 }
 
 fn safe_to_fix(table: &TableBlock<'_>) -> bool {
@@ -113,8 +91,7 @@ fn render_cells(row: &TableRow<'_>, cells: &[String], padding: &str) -> String {
     output
 }
 
-fn format_aligned_row(table: &TableBlock<'_>, row: &TableRow<'_>) -> String {
-    let widths = column_widths(table);
+fn format_aligned_row(widths: &[usize], row: &TableRow<'_>) -> String {
     let mut cells = Vec::new();
     for (index, cell) in row.cells.iter().enumerate() {
         let width = widths[index];

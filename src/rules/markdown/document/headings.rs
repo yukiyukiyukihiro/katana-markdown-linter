@@ -18,8 +18,11 @@ pub(in crate::rules::markdown) fn parse_heading<'a>(
     line_index: usize,
     line: &LineInfo<'a>,
 ) -> Option<Heading<'a>> {
-    let (indent, level) = heading_marker(line.text)?;
+    let (indent, level) = atx_prefix(line.text)?;
     let trimmed = &line.text[indent..];
+    if !trimmed[level..].is_empty() && !trimmed[level..].starts_with([' ', '\t']) {
+        return None;
+    }
     let marker_start = line.content_range.start + indent;
     let body = trimmed[level..].trim_start_matches([' ', '\t']);
     let text_start = line.content_range.end - body.len();
@@ -40,7 +43,7 @@ pub(in crate::rules::markdown) fn parse_heading<'a>(
     })
 }
 
-fn heading_marker(text: &str) -> Option<(usize, usize)> {
+pub(in crate::rules::markdown) fn atx_prefix(text: &str) -> Option<(usize, usize)> {
     let indent = text.len() - text.trim_start_matches(' ').len();
     if indent > MAX_HEADING_INDENT {
         return None;
@@ -48,13 +51,6 @@ fn heading_marker(text: &str) -> Option<(usize, usize)> {
     let trimmed = &text[indent..];
     let level = trimmed.bytes().take_while(|byte| *byte == b'#').count();
     if !(1..=MAX_ATX_HEADING_LEVEL).contains(&level) {
-        return None;
-    }
-    if trimmed
-        .as_bytes()
-        .get(level)
-        .is_some_and(|byte| !matches!(byte, b' ' | b'\t'))
-    {
         return None;
     }
     Some((indent, level))

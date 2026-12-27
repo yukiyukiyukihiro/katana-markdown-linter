@@ -86,7 +86,7 @@ fn context_sensitive_rules_still_report_real_markdown_violations() {
         .properties
         .insert("collapsed".to_string(), "false".to_string());
     let diagnostics = MarkdownLinter::lint(
-        "[inline](target)\n[ref][]\n[ref]: https://example.com\n",
+        "[inline](target)\n[ref][]\n\n[ref]: https://example.com\n",
         &md054_options,
     )
     .expect("lint should run");

@@ -543,6 +543,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing-subscriber",
+ "unicase",
  "unicode-width",
 ]
 

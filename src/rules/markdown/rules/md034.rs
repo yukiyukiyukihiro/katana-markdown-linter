@@ -126,11 +126,9 @@ fn in_link_or_definition(
     {
         return true;
     }
-    let lo = ctx
-        .reference_definitions()
-        .partition_point(|def| def.line < line_index);
-    ctx.reference_definitions()[lo..]
-        .iter()
-        .take_while(|def| def.line == line_index)
-        .any(|def| def.full_range.start <= absolute_start && absolute_start < def.full_range.end)
+    ctx.references()
+        .overlaps(crate::rules::markdown::SourceRange {
+            start: absolute_start,
+            end: absolute_start + 1,
+        })
 }

@@ -22,7 +22,7 @@
   "MD031": false,
   "MD044": false,
   "MD046": {
-    "style": "indented"
+    "style": "consistent"
   },
   "MD048": {
     "style": "tilde"

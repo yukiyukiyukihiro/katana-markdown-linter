@@ -13,6 +13,9 @@ pub(super) fn reference_link<'a>(
 ) -> Option<InlineLink<'a>> {
     let label_start = label_open_local + 1;
     let label_close = find_unescaped(line.text, label_start, b']')?;
+    if find_unescaped(&line.text[..label_close], label_start, b'[').is_some() {
+        return None;
+    }
     let collapsed = label_start == label_close;
     let label = (!collapsed).then_some(&line.text[label_start..label_close]);
     Some(InlineLink {

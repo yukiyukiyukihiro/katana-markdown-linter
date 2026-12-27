@@ -1,9 +1,8 @@
 use crate::rules::markdown::helpers::RuleHelpers;
+use crate::rules::markdown::inline::is_escaped;
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, OfficialRuleMeta,
 };
-
-const MAX_ATX_HEADING_LEVEL: usize = 6;
 
 pub(super) fn check_closed_atx_spacing(
     ctx: &DocumentContext<'_>,
@@ -12,7 +11,7 @@ pub(super) fn check_closed_atx_spacing(
 ) -> Vec<MarkdownDiagnostic> {
     let mut diagnostics = Vec::new();
     for (index, line) in ctx.lines().iter().enumerate() {
-        if ctx.is_code_line(index) {
+        if ctx.is_literal_block_line(index) {
             continue;
         }
         let Some(heading) = ClosedAtxHeading::parse(line.text) else {
@@ -51,11 +50,14 @@ impl<'a> ClosedAtxHeading<'a> {
         let (indent_end, opening_count, closing_start, closing_end) = heading_markers(line)?;
         let body_region_start = indent_end + opening_count;
         let body_region = &line[body_region_start..closing_start];
-        let leading_spaces = body_region.bytes().take_while(|byte| *byte == b' ').count();
+        let leading_spaces = body_region
+            .bytes()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count();
         let trailing_spaces = body_region
             .bytes()
             .rev()
-            .take_while(|byte| *byte == b' ')
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
             .count();
         if leading_spaces + trailing_spaces >= body_region.len() {
             return None;
@@ -87,16 +89,8 @@ impl<'a> ClosedAtxHeading<'a> {
 }
 
 fn heading_markers(line: &str) -> Option<(usize, usize, usize, usize)> {
-    let trimmed_start = line.trim_start_matches(' ');
-    let indent_end = line.len() - trimmed_start.len();
-    let opening_count = trimmed_start
-        .bytes()
-        .take_while(|byte| *byte == b'#')
-        .count();
-    if !(1..=MAX_ATX_HEADING_LEVEL).contains(&opening_count) {
-        return None;
-    }
-    let trimmed_end = line.trim_end_matches(' ');
+    let (indent_end, opening_count) = crate::rules::markdown::document::atx_prefix(line)?;
+    let trimmed_end = line.trim_end_matches([' ', '\t']);
     let closing_count = trimmed_end
         .bytes()
         .rev()
@@ -106,6 +100,9 @@ fn heading_markers(line: &str) -> Option<(usize, usize, usize, usize)> {
         return None;
     }
     let closing_start = trimmed_end.len() - closing_count;
+    if is_escaped(line, closing_start) {
+        return None;
+    }
     (closing_start > indent_end + opening_count).then_some((
         indent_end,
         opening_count,

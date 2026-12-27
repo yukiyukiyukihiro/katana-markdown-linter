@@ -16,8 +16,9 @@ pub(in crate::rules::markdown) use emphasis::{
 };
 pub(in crate::rules::markdown) use html::extract_inline_html_elements;
 pub(in crate::rules::markdown) use links::extract_inline_links;
-pub(in crate::rules::markdown) use reference_definitions::extract_reference_definitions;
+pub(in crate::rules::markdown) use reference_definitions::{normalize_label, ReferenceIndex};
 pub(in crate::rules::markdown) use reversed_links::reversed_links_on_line;
+pub(in crate::rules::markdown) use scan::is_escaped;
 pub use types::{
     InlineCodeSpan, InlineHtmlAttribute, InlineHtmlElement, InlineLink, InlineLinkKind,
     ReferenceDefinition,

@@ -53,7 +53,7 @@ fn context_extracts_source_preserving_inline_tokens() {
         "See [nested [text]](https://example.com/path?q=1 \"title\") ",
         "and ![alt][image-ref] plus <https://example.org>.\n",
         "``[ignored](https://example.invalid)`` and `[ignored][]`\n",
-        "`[unclosed](https://example.invalid)\n",
+        "`[unclosed](https://example.invalid)\n\n",
         "[image-ref]: <https://example.org/image.png> \"Image\"\n",
     );
     let ctx = DocumentContext::new(Path::new("doc.md"), content);

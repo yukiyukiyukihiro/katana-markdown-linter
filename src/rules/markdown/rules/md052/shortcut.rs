@@ -1,6 +1,5 @@
 use crate::rules::markdown::document::{LineInfo, SourceRange};
 use crate::rules::markdown::DocumentContext;
-use std::collections::HashSet;
 
 const MAX_HEADING_LEVEL: usize = 6;
 
@@ -9,21 +8,10 @@ pub(super) struct ShortcutReference<'a> {
     pub(super) range: SourceRange,
 }
 
-pub(super) fn shortcut_references<'a>(
-    ctx: &DocumentContext<'a>,
-    indented_code_lines: &HashSet<usize>,
-) -> Vec<ShortcutReference<'a>> {
-    let definition_lines = ctx
-        .reference_definitions()
-        .iter()
-        .map(|definition| definition.line)
-        .collect::<HashSet<_>>();
+pub(super) fn shortcut_references<'a>(ctx: &DocumentContext<'a>) -> Vec<ShortcutReference<'a>> {
     let mut references = Vec::new();
     for (line_index, line) in ctx.lines().iter().enumerate() {
-        if ctx.is_code_line(line_index)
-            || indented_code_lines.contains(&line_index)
-            || definition_lines.contains(&line_index)
-        {
+        if ctx.is_code_line(line_index) || ctx.references().overlaps(line.content_range) {
             continue;
         }
         references.extend(shortcut_references_on_line(ctx, line));

@@ -6,6 +6,7 @@ use crate::types::RuleConfig;
 use std::path::Path;
 
 const MIN_FENCE_MARKER_LENGTH: usize = 3;
+const MAX_FENCE_INDENT: usize = 3;
 
 /// MD048 / code-fence-style — Code fence style.
 pub struct CodeFenceStyleRule;
@@ -81,35 +82,32 @@ fn safe_fix(ctx: &DocumentContext<'_>, block: &BlockRange, expected: FenceKind) 
     if !has_matching_fences(ctx, block) || has_inner_collision(ctx, block, expected) {
         return None;
     }
-    let lines = ctx.lines();
-
-    let mut replacement = (block.start_line..=block.end_line)
-        .map(|line_index| {
-            let line = lines[line_index].text;
-            if line_index == block.start_line || line_index == block.end_line {
-                replace_fence_marker(line, expected)
-            } else {
-                Some(line.to_string())
-            }
-        })
-        .collect::<Option<Vec<_>>>()?
-        .join("\n");
-    if ctx.content()[block.range.start..block.range.end].ends_with('\n') {
-        replacement.push('\n');
-    }
-    Some(replacement)
+    let opening = &ctx.lines()[block.start_line];
+    let closing = &ctx.lines()[block.end_line];
+    let mut result = replace_fence_marker(opening.text, expected)?;
+    result.push_str(&ctx.content()[opening.content_range.end..closing.content_range.start]);
+    result.push_str(&replace_fence_marker(closing.text, expected)?);
+    result.push_str(&ctx.content()[closing.content_range.end..block.range.end]);
+    Some(result)
 }
 
 fn has_matching_fences(ctx: &DocumentContext<'_>, block: &BlockRange) -> bool {
-    let lines = ctx.lines();
-    let Some(opening) = lines.get(block.start_line) else {
-        return false;
+    let opening = ctx.lines()[block.start_line].text.trim_start_matches(' ');
+    let closing_line = ctx.lines()[block.end_line].text;
+    let closing = closing_line.trim_start_matches(' ');
+    let (source, target) = match block.fence {
+        FenceKind::Backtick => ('`', '~'),
+        FenceKind::Tilde => ('~', '`'),
     };
-    let Some(closing) = lines.get(block.end_line) else {
-        return false;
-    };
-    line_fence_kind(opening.text) == Some(block.fence)
-        && line_fence_kind(closing.text) == Some(block.fence)
+    let info = opening.trim_start_matches(source);
+    let suffix = closing.trim_start_matches(source);
+    let width = opening.len() - info.len();
+    width >= MIN_FENCE_MARKER_LENGTH
+        && closing_line.len() - closing.len() <= MAX_FENCE_INDENT
+        && closing.len() - suffix.len() >= width
+        && suffix.trim_matches([' ', '\t']).is_empty()
+        && !info.starts_with(target)
+        && !(target == '`' && info.contains('`'))
 }
 
 fn has_inner_collision(ctx: &DocumentContext<'_>, block: &BlockRange, expected: FenceKind) -> bool {

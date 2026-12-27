@@ -13,6 +13,13 @@ pub(super) fn skip_ascii_whitespace(line: &str, start: usize, end: usize) -> usi
     cursor
 }
 
+pub(super) fn angle_destination_end(line: &str, start: usize) -> Option<usize> {
+    let end = find_unescaped(line, start, b'>')?;
+    find_unescaped(&line[..end], start, b'<')
+        .is_none()
+        .then_some(end)
+}
+
 pub(super) fn find_unescaped(line: &str, start: usize, needle: u8) -> Option<usize> {
     let bytes = line.as_bytes();
     let mut cursor = start;
@@ -25,7 +32,7 @@ pub(super) fn find_unescaped(line: &str, start: usize, needle: u8) -> Option<usi
     None
 }
 
-pub(super) fn is_escaped(line: &str, offset: usize) -> bool {
+pub(in crate::rules::markdown) fn is_escaped(line: &str, offset: usize) -> bool {
     line.as_bytes()[..offset]
         .iter()
         .rev()
