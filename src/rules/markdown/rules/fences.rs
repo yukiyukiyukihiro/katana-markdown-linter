@@ -116,26 +116,12 @@ fn blank_at_boundary(
         FenceBlankFix::After => index,
     };
     let line = &ctx.lines()[before];
-    let next = &ctx.lines()[before + 1];
     let newline = &ctx.content()[line.content_range.end..line.full_range.end];
-    /* WHY: 引用終了後に「>」を補うと、閉じていないフェンスの本文が毎回伸びる。 */
-    let depth = quote_depth(line.text).min(quote_depth(next.text));
-    let blank = std::iter::repeat_n(">", depth)
-        .collect::<Vec<_>>()
-        .join(" ");
+    let blank = ctx.shared_quote_prefix(before + 1);
     match kind {
         FenceBlankFix::Before => (1, format!("{blank}{newline}")),
         FenceBlankFix::After => (line.text.len() + 1, format!("{newline}{blank}")),
     }
-}
-
-fn quote_depth(mut text: &str) -> usize {
-    let mut depth = 0;
-    while let Some(rest) = text.trim_start().strip_prefix('>') {
-        depth += 1;
-        text = rest;
-    }
-    depth
 }
 
 #[cfg(test)]

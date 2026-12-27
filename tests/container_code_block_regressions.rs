@@ -76,6 +76,30 @@ fn md031_treats_blockquote_marker_lines_as_blank_lines() {
 }
 
 #[test]
+fn md031_preserves_the_shared_quote_across_lazy_continuations() {
+    let options = only_rule("MD031");
+    for (before, fence, blank) in [
+        ("> intro\ncontinuation\n", "> ", ">"),
+        ("> > intro\n> continuation\n", "> > ", "> >"),
+        ("> intro\ncontinuation\n", "> > ", ">"),
+        ("- > intro\n  continuation\n", "  > ", "  >"),
+        ("intro\n", "> ", ""),
+        ("> intro\ncontinuation\n", "", ""),
+    ] {
+        for newline in ["\n", "\r\n"] {
+            let block = format!("{fence}```text\n{fence}code\n{fence}```\n");
+            let input = format!("{before}{block}").replace('\n', newline);
+            let expected = format!("{before}{blank}\n{block}").replace('\n', newline);
+            let fixed = MarkdownLinter::fix(&input, &options).unwrap();
+            assert_eq!(fixed.content, expected, "{input:?}");
+            let again = MarkdownLinter::fix(&fixed.content, &options).unwrap();
+            assert_eq!(again.content, expected);
+            assert_eq!(again.applied_fixes, 0);
+        }
+    }
+}
+
+#[test]
 fn md046_keeps_definition_list_continuation_paragraphs() {
     let content = "\
 :   Definition 2
