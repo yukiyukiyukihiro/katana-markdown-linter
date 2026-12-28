@@ -22,6 +22,7 @@ impl LspServerRunner {
 
 #[derive(Default)]
 struct LspServer {
+    checks: crate::LintSession,
     documents: HashMap<String, String>,
     shutdown_requested: bool,
     exit_requested: bool,

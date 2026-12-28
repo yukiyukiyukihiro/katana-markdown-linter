@@ -86,7 +86,7 @@ impl LspServer {
         };
         Ok(vec![LspProtocol::response(
             id,
-            document::LspDocumentOps::code_actions(uri, content, &options)?,
+            document::LspDocumentOps::code_actions(&self.checks, uri, content, &options)?,
         )])
     }
 }

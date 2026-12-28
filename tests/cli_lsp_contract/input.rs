@@ -47,3 +47,41 @@ fn invalid_or_truncated_headers_are_not_a_clean_shutdown() {
         assert!(!run_lsp(frame).status.success());
     }
 }
+
+fn reopen_frames(uri: &str) -> String {
+    let open = |text| {
+        frame(notification(
+            "textDocument/didOpen",
+            json!({"textDocument":{"uri":uri, "languageId":"markdown", "version":1, "text":text}}),
+        ))
+    };
+    [
+        frame(request(1, "initialize", json!({"capabilities":{}}))),
+        open("#Title\n"),
+        frame(notification(
+            "textDocument/didClose",
+            json!({"textDocument":{"uri":uri}}),
+        )),
+        open("# Title\n"),
+        frame(request(2, "shutdown", Value::Null)),
+        frame(notification("exit", Value::Null)),
+    ]
+    .concat()
+}
+
+#[test]
+fn closing_a_document_clears_its_diagnostics_and_reopening_uses_new_text() {
+    let uri = "file:///example/reopen.md";
+    let output = run_lsp(&reopen_frames(uri));
+    assert!(output.status.success());
+    let messages = decode_messages(&output.stdout);
+    let reported: Vec<_> = messages
+        .iter()
+        .filter(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == uri)
+        .map(|m| m["params"]["diagnostics"].as_array().unwrap())
+        .collect();
+    assert_eq!(reported.len(), 3);
+    assert!(reported[0].iter().any(|item| item["code"] == "MD018"));
+    assert!(reported[1].is_empty());
+    assert!(reported[2].is_empty());
+}

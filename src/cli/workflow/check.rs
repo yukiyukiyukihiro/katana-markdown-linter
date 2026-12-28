@@ -63,11 +63,17 @@ fn process_files(
     if !fix_mode && batch::run(report, &files, session) {
         return;
     }
+    let checks = (!fix_mode && files.len() > 1).then(crate::LintSession::default);
     for path in files {
         let config = session.load_for_path(&path);
         record(
             report,
-            check_file(&path, config, fix_mode.then_some((cli.diff, policy))),
+            check_file(
+                &path,
+                config,
+                fix_mode.then_some((cli.diff, policy)),
+                checks.as_ref(),
+            ),
         );
     }
 }
@@ -110,12 +116,17 @@ fn check_file(
     path: &Path,
     config: Result<Arc<PreparedConfig>, String>,
     fix: Option<(bool, &UnsafeFixPolicy)>,
+    checks: Option<&crate::LintSession>,
 ) -> Result<FileReport, CliError> {
     let content = fs::read_to_string(path).map_err(|err| CliError::filesystem(path, err))?;
     let config = config.map_err(|err| CliError::config(path, err))?;
     let options = &config.lint_options;
-    let diagnostics = MarkdownLinter::lint_for_path(path, &content, options)
-        .map_err(|err| CliError::rule(path, err.to_string()))?;
+    /* WHY: 同じディレクトリと有効設定の読み取り専用検査でだけ結果を共有する。 */
+    let diagnostics = match checks {
+        Some(cache) => cache.check_scoped(path.parent().unwrap_or(path), path, &content, options),
+        None => MarkdownLinter::lint_for_path(path, &content, options),
+    }
+    .map_err(|err| CliError::rule(path, err.to_string()))?;
     if let Some((diff, policy)) = fix {
         let fixed =
             apply_fixes_until_stable(&content, path, diagnostics, options, policy.include_unsafe)

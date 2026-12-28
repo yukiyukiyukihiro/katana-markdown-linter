@@ -41,16 +41,18 @@ pub(super) fn run(report: &mut CliReport, files: &[PathBuf], session: &mut Confi
 
 fn run_chunks(report: &mut CliReport, jobs: &[Job<'_>], count: usize) {
     /* WHY: 先頭の区間を呼び出し元で処理し、完了順に依存せず入力順で結果を統合する。 */
+    let cache = &crate::LintSession::default();
     thread::scope(|scope| {
         let mut chunks = jobs.chunks(jobs.len().div_ceil(count));
         let first = chunks.next().unwrap_or_default();
         let handles: Vec<_> = chunks
             .map(|chunk| {
-                let handle = thread::Builder::new().spawn_scoped(scope, move || check_chunk(chunk));
+                let handle =
+                    thread::Builder::new().spawn_scoped(scope, move || check_chunk(chunk, cache));
                 (chunk, handle)
             })
             .collect();
-        for result in check_chunk(first) {
+        for result in check_chunk(first, cache) {
             record(report, result);
         }
         for (chunk, handle) in handles {
@@ -58,7 +60,7 @@ fn run_chunks(report: &mut CliReport, jobs: &[Job<'_>], count: usize) {
                 Ok(worker) => worker
                     .join()
                     .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
-                Err(_) => check_chunk(chunk),
+                Err(_) => check_chunk(chunk, cache),
             };
             for result in results {
                 record(report, result);
@@ -67,9 +69,9 @@ fn run_chunks(report: &mut CliReport, jobs: &[Job<'_>], count: usize) {
     });
 }
 
-fn check_chunk(jobs: &[Job<'_>]) -> Vec<Result<FileReport, CliError>> {
+fn check_chunk(jobs: &[Job<'_>], cache: &crate::LintSession) -> Vec<Result<FileReport, CliError>> {
     jobs.iter()
-        .map(|job| check_file(job.path, job.config.clone(), None))
+        .map(|job| check_file(job.path, job.config.clone(), None, Some(cache)))
         .collect()
 }
 
