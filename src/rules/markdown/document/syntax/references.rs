@@ -7,7 +7,19 @@ const MAX_LABEL_CHARACTERS: usize = 999;
 
 pub(in crate::rules::markdown::document) fn definition_ranges(
     source: &str,
+    body_start: usize,
 ) -> Vec<(SourceRange, String)> {
+    let mut definitions = body_definitions(&source[body_start..]);
+    if body_start > 0 {
+        for (range, _) in &mut definitions {
+            range.start += body_start;
+            range.end += body_start;
+        }
+    }
+    definitions
+}
+
+fn body_definitions(source: &str) -> Vec<(SourceRange, String)> {
     if !source.contains("]:") {
         return Vec::new();
     }

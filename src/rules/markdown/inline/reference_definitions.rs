@@ -4,8 +4,20 @@ use crate::rules::markdown::document::{DocumentContext, SourceRange};
 use std::collections::HashMap;
 
 pub(in crate::rules::markdown) fn normalize_label(label: &str) -> String {
-    let label = label.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
-    unicase::UniCase::new(label).to_folded_case()
+    let mut parts = label.split_ascii_whitespace();
+    let Some(first) = parts.next() else {
+        return String::new();
+    };
+    let Some(second) = parts.next() else {
+        return unicase::UniCase::new(first).to_folded_case();
+    };
+    let mut joined = String::with_capacity(label.len());
+    joined.push_str(first);
+    for part in std::iter::once(second).chain(parts) {
+        joined.push(' ');
+        joined.push_str(part);
+    }
+    unicase::UniCase::new(joined).to_folded_case()
 }
 
 #[derive(Default)]

@@ -2,7 +2,8 @@ use super::options::{ConfiguredStyle, TableStyle, TableStyleOptions};
 use crate::rules::markdown::{DocumentContext, TableBlock, TableRow};
 use unicode_width::UnicodeWidthStr;
 
-const MIN_DELIMITER_WIDTH: usize = 3;
+mod delimiter;
+use delimiter::{column_widths, header_widths, minimum_width, normalize_delimiter};
 
 pub(super) fn safe_fix<'a>(
     ctx: &DocumentContext<'a>,
@@ -14,14 +15,21 @@ pub(super) fn safe_fix<'a>(
     }
     let style = match options.style {
         ConfiguredStyle::Style(style) => style,
+        ConfiguredStyle::Any if options.aligned_delimiter => TableStyle::Aligned,
         ConfiguredStyle::Any => closest_style(ctx, table),
     };
-    let widths = (style == TableStyle::Aligned).then(|| column_widths(table));
-    table.render_rows(ctx, |row| match &widths {
-        Some(widths) => format_aligned_row(widths, row),
-        None if style == TableStyle::Tight => format_simple_row(row, ""),
-        None => format_simple_row(row, " "),
-    })
+    let widths = match style {
+        TableStyle::Aligned => column_widths(table),
+        _ if options.aligned_delimiter => header_widths(table)?,
+        _ => Vec::new(),
+    };
+    let padding = if style == TableStyle::Tight { "" } else { " " };
+    table
+        .render_rows(ctx, |row| match style {
+            TableStyle::Aligned => format_aligned_row(&widths, row),
+            _ => format_simple_row(row, padding, &widths),
+        })
+        .filter(|output| output != &ctx.content()[table.range.start..table.range.end])
 }
 
 fn safe_to_fix(table: &TableBlock<'_>) -> bool {
@@ -40,12 +48,12 @@ fn closest_style<'a>(ctx: &DocumentContext<'a>, table: &TableBlock<'a>) -> Table
     let compact_distance = table
         .rows
         .iter()
-        .filter(|row| line_text(ctx, row).trim() != format_simple_row(row, " "))
+        .filter(|row| line_text(ctx, row).trim() != format_simple_row(row, " ", &[]))
         .count();
     let tight_distance = table
         .rows
         .iter()
-        .filter(|row| line_text(ctx, row).trim() != format_simple_row(row, ""))
+        .filter(|row| line_text(ctx, row).trim() != format_simple_row(row, "", &[]))
         .count();
     if tight_distance < compact_distance {
         TableStyle::Tight
@@ -54,35 +62,46 @@ fn closest_style<'a>(ctx: &DocumentContext<'a>, table: &TableBlock<'a>) -> Table
     }
 }
 
-fn format_simple_row(row: &TableRow<'_>, padding: &str) -> String {
+fn format_simple_row(row: &TableRow<'_>, padding: &str, widths: &[usize]) -> String {
+    if !row.delimiter {
+        return format_simple_row_for_match(row, padding);
+    }
     let cells = row
         .cells
         .iter()
-        .map(|cell| {
-            if row.delimiter {
-                normalize_delimiter(cell.text, MIN_DELIMITER_WIDTH)
-            } else {
-                cell.text.to_string()
-            }
+        .enumerate()
+        .map(|(i, cell)| {
+            let width = widths
+                .get(i)
+                .copied()
+                .unwrap_or_else(|| minimum_width(cell.text));
+            normalize_delimiter(cell.text, width)
         })
         .collect::<Vec<_>>();
-    render_cells(row, &cells, padding)
+    render_cells(row, cells.iter().map(String::as_str), padding)
 }
 
 pub(super) fn format_simple_row_for_match(row: &TableRow<'_>, padding: &str) -> String {
-    let cells = row
-        .cells
-        .iter()
-        .map(|cell| cell.text.to_string())
-        .collect::<Vec<_>>();
-    render_cells(row, &cells, padding)
+    render_cells(row, row.cells.iter().map(|cell| cell.text), padding)
 }
 
-fn render_cells(row: &TableRow<'_>, cells: &[String], padding: &str) -> String {
-    let separator = format!("{padding}|{padding}");
-    let mut output = cells.join(&separator);
+fn render_cells<'a>(
+    row: &TableRow<'_>,
+    cells: impl Iterator<Item = &'a str>,
+    padding: &str,
+) -> String {
+    let mut output = String::with_capacity(row.range.end - row.range.start);
     if row.leading_pipe {
-        output = format!("|{padding}{output}");
+        output.push('|');
+        output.push_str(padding);
+    }
+    for (index, cell) in cells.enumerate() {
+        if index > 0 {
+            output.push_str(padding);
+            output.push('|');
+            output.push_str(padding);
+        }
+        output.push_str(cell);
     }
     if row.trailing_pipe {
         output.push_str(padding);
@@ -96,49 +115,30 @@ fn format_aligned_row(widths: &[usize], row: &TableRow<'_>) -> String {
     for (index, cell) in row.cells.iter().enumerate() {
         let width = widths[index];
         let text = if row.delimiter {
-            normalize_delimiter(cell.text, width.max(MIN_DELIMITER_WIDTH))
+            normalize_delimiter(cell.text, width)
         } else {
             cell.text.to_string()
         };
         cells.push(pad_to_width(&text, width));
     }
-    let mut output = cells.join(" | ");
-    if row.leading_pipe {
-        output = format!("| {output}");
-    }
-    if row.trailing_pipe {
-        output.push_str(" |");
-    }
-    output
-}
-
-fn column_widths(table: &TableBlock<'_>) -> Vec<usize> {
-    let column_count = table.rows.first().map(|row| row.cells.len()).unwrap_or(0);
-    let mut widths = vec![MIN_DELIMITER_WIDTH; column_count];
-    for row in &table.rows {
-        for (index, cell) in row.cells.iter().enumerate() {
-            widths[index] = widths[index].max(display_width(cell.text));
-        }
-    }
-    widths
-}
-
-fn normalize_delimiter(cell: &str, width: usize) -> String {
-    let left = cell.starts_with(':');
-    let right = cell.ends_with(':');
-    let dash_count = width.saturating_sub(usize::from(left) + usize::from(right));
-    format!(
-        "{}{}{}",
-        if left { ":" } else { "" },
-        "-".repeat(dash_count.max(MIN_DELIMITER_WIDTH)),
-        if right { ":" } else { "" }
-    )
+    render_cells(row, cells.iter().map(String::as_str), " ")
 }
 
 pub(super) fn pipe_positions(line: &str) -> Vec<usize> {
-    line.char_indices()
-        .filter_map(|(index, char)| (char == '|').then_some(display_width(&line[..index])))
-        .collect()
+    let mut positions = Vec::new();
+    let mut start = 0;
+    let mut width = 0;
+    for (index, _) in line.match_indices('|') {
+        if crate::rules::markdown::inline::is_escaped(line, index) {
+            continue;
+        }
+        /* WHY: 区切りごとに行頭から表示幅を計算し直すと、列数に対して二次時間になる。 */
+        width += display_width(&line[start..index]);
+        positions.push(width);
+        start = index + 1;
+        width += 1;
+    }
+    positions
 }
 
 pub(super) fn line_text<'a>(ctx: &DocumentContext<'a>, row: &TableRow<'a>) -> &'a str {

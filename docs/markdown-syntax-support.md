@@ -58,7 +58,11 @@ is outside its scope.
   and normalized whitespace. The first definition supplies the destination.
   MD053 respects ignored labels, including `//` comments by default, and
   checks that removing a duplicate preserves the parsed document.
-  MD054 leaves multiline definitions in place when suggesting inline links.
+  MD052 through MD054 ignore reference definitions in YAML front matter.
+  MD054 checks inline links, autolinks, full, collapsed and shortcut references,
+  and links that repeat the URL as their label. It skips automatic conversions
+  that would lose a title, turn a link into an image, or require expanding a
+  multiline definition.
 - [GFM tables](https://github.github.com/gfm/#tables-extension-) can have
   short body rows without pipes. A new block ends the table even when it
   contains a pipe. Table style fixes compare parsed content before and after

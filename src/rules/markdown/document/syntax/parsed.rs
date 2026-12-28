@@ -2,8 +2,9 @@ use super::semantic::collector::SemanticIndexBuilder;
 use super::semantic::SemanticIndex;
 use super::COMMONMARK_OPTIONS;
 use crate::rules::markdown::document::types::{BlockRange, FenceKind, LineInfo, SourceRange};
+use crate::rules::markdown::document::{LinkStyle, ResolvedLink};
 use crate::rules::markdown::inline::InlineCodeSpan;
-use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 
 #[derive(Default)]
 pub(in crate::rules::markdown::document) struct ParsedSyntax {
@@ -12,7 +13,7 @@ pub(in crate::rules::markdown::document) struct ParsedSyntax {
     pub(in crate::rules::markdown::document) tables: Vec<SourceRange>,
     quote_starts: Vec<usize>,
     quote_ends: Vec<usize>,
-    pub(super) link_starts: Vec<usize>,
+    pub(super) links: Vec<ResolvedLink>,
     pub(super) code_spans: Vec<InlineCodeSpan>,
     pub(super) html_spans: Vec<SourceRange>,
     pub(in crate::rules::markdown::document) html_blocks: Vec<SourceRange>,
@@ -53,8 +54,8 @@ impl ParsedSyntax {
             end: range.end,
         };
         match event {
-            Event::Start(Tag::Link { .. } | Tag::Image { .. }) => {
-                self.link_starts.push(range.start)
+            Event::Start(Tag::Link { link_type, .. } | Tag::Image { link_type, .. }) => {
+                self.record_link(source, link_type, content)
             }
             Event::Start(Tag::Table(_)) => self.tables.push(source),
             Event::Start(Tag::BlockQuote(_)) => self.quote_starts.push(range.start),
@@ -75,6 +76,44 @@ impl ParsedSyntax {
             Event::Code(_) => self.record_code_span(&range, content, lines),
             _ => {}
         }
+    }
+
+    pub(super) fn body_links(content: &str, start: usize) -> Vec<ResolvedLink> {
+        /* WHY: YAML 内の同名定義が本文の参照を解決しないよう、解析前に範囲を区切る。 */
+        let mut syntax = Self::default();
+        let body = Parser::new_ext(&content[start..], COMMONMARK_OPTIONS);
+        for (event, range) in body.into_offset_iter() {
+            if let Event::Start(Tag::Link { link_type, .. } | Tag::Image { link_type, .. }) = event
+            {
+                let source = SourceRange {
+                    start: start + range.start,
+                    end: start + range.end,
+                };
+                syntax.record_link(source, link_type, content);
+            }
+        }
+        syntax.links
+    }
+
+    fn record_link(&mut self, mut range: SourceRange, link_type: LinkType, content: &str) {
+        let style = match link_type {
+            LinkType::Inline => LinkStyle::Inline,
+            LinkType::Reference => LinkStyle::Full,
+            LinkType::Collapsed => {
+                /* WHY: pulldown-cmark の範囲は折りたたみ参照の末尾の [] を含まない。 */
+                if content[range.end..].starts_with("[]")
+                    && !content[range.start..range.end].ends_with("][]")
+                {
+                    range.end += "[]".len();
+                }
+                LinkStyle::Collapsed
+            }
+            LinkType::Shortcut => LinkStyle::Shortcut,
+            LinkType::Autolink => LinkStyle::Autolink,
+            LinkType::Email => LinkStyle::Email,
+            _ => return,
+        };
+        self.links.push(ResolvedLink { range, style });
     }
 
     fn record_fenced_block(

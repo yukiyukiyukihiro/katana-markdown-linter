@@ -11,10 +11,16 @@ pub(super) struct ShortcutReference<'a> {
 pub(super) fn shortcut_references<'a>(ctx: &DocumentContext<'a>) -> Vec<ShortcutReference<'a>> {
     let mut references = Vec::new();
     for (line_index, line) in ctx.lines().iter().enumerate() {
-        if ctx.is_code_line(line_index) || ctx.references().overlaps(line.content_range) {
+        if line.content_range.start < ctx.body_start()
+            || ctx.is_code_line(line_index)
+            || ctx.references().overlaps(line.content_range)
+        {
             continue;
         }
         references.extend(shortcut_references_on_line(ctx, line));
+    }
+    if !references.is_empty() {
+        exclude_link_contents(ctx, &mut references);
     }
     references
 }
@@ -86,6 +92,18 @@ fn shortcut_candidate<'a>(
     };
     (!ctx.is_inside_inline_code(range) && !ctx.overlaps_raw_html(range))
         .then_some(ShortcutReference { label, range })
+}
+
+fn exclude_link_contents(ctx: &DocumentContext<'_>, references: &mut Vec<ShortcutReference<'_>>) {
+    /* WHY: 画像を含むリンクでは、直近の画像の終端より外側のタイトルも保護する。 */
+    let mut links = ctx.resolved_links().iter().peekable();
+    let mut end = 0;
+    references.retain(|item| {
+        while let Some(link) = links.next_if(|link| link.range.start < item.range.start) {
+            end = end.max(link.range.end);
+        }
+        item.range.end > end
+    });
 }
 
 fn is_changelog_version_heading(

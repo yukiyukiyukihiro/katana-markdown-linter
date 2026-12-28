@@ -180,7 +180,10 @@ impl<'a> DocumentContext<'a> {
 
     pub(in crate::rules::markdown) fn references(&self) -> &ReferenceIndex<'a> {
         self.reference_definitions.get_or_init(|| {
-            ReferenceIndex::new(self, super::syntax::definition_ranges(self.content))
+            ReferenceIndex::new(
+                self,
+                super::syntax::definition_ranges(self.content, self.body_start()),
+            )
         })
     }
 

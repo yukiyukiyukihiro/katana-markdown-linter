@@ -5,6 +5,8 @@ use std::path::Path;
 
 #[path = "markdown_spec_regressions/atx.rs"]
 mod atx;
+#[path = "markdown_spec_regressions/link_styles.rs"]
+mod link_styles;
 #[path = "markdown_spec_regressions/precision.rs"]
 mod precision;
 #[path = "markdown_spec_regressions/references.rs"]
