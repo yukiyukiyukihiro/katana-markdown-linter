@@ -90,7 +90,7 @@ jobs:
         if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov@0.9.1
 
       - name: Check types
         if: steps.scope.outputs.kind != 'docs'
@@ -149,5 +149,4 @@ jobs:
 
       - name: Run coverage
         if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
-        continue-on-error: true
         run: just coverage

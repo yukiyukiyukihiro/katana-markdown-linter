@@ -84,6 +84,19 @@ async fn rule_tools_expose_catalog_metadata() {
 }
 
 #[tokio::test]
+async fn rule_get_reports_unknown_rule_id() {
+    let server = KmlMcpServer::new();
+    let result = server
+        .rule_get(Parameters(RuleGetRequest {
+            rule_id: "MD999".to_string(),
+            locale: None,
+        }))
+        .await;
+    let error = result.err().expect("unknown rules should fail");
+    assert!(error.contains("unknown rule: MD999"));
+}
+
+#[tokio::test]
 async fn rule_doc_tool_returns_localized_markdown() {
     let server = KmlMcpServer::new();
     let Json(response) = server

@@ -83,7 +83,9 @@ fn shortcut_candidate<'a>(
         return None;
     }
     let label = &line.text[label_start..label_close];
-    if is_changelog_version_heading(line.text, label_open, after_label, label) {
+    if !crate::rules::markdown::inline::valid_label(label)
+        || is_changelog_version_heading(line.text, label_open, after_label, label)
+    {
         return None;
     }
     let range = SourceRange {
@@ -155,4 +157,37 @@ fn matching_bracket(line: &str, open_bracket: usize) -> Option<usize> {
         cursor += 1;
     }
     None
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn shortcut_parser_handles_escapes_versions_and_nested_labels() {
+        let ctx = DocumentContext::new(
+            Path::new("doc.md"),
+            "[one] ![image] [a [b]] \\[skip] [unterminated\n",
+        );
+        assert_eq!(shortcut_references(&ctx).len(), 2);
+        assert!(is_changelog_version_heading(
+            "## [v1.2] - Release",
+            3,
+            9,
+            "v1.2"
+        ));
+        assert!(!is_changelog_version_heading(
+            "#### [v1] - Release",
+            5,
+            8,
+            "v1"
+        ));
+        assert!(matching_bracket("[a [b]]", 0).is_some());
+        assert!(matching_bracket("[unclosed", 0).is_none());
+        assert_eq!(matching_bracket(r"[a\]b]", 0), Some(5));
+        assert!(shortcut_open(b"![x]", 0).is_some());
+        assert!(shortcut_open(b"[x]", 0).is_some());
+        assert!(shortcut_open(b"]", 0).is_none());
+    }
 }

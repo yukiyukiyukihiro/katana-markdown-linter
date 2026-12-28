@@ -14,9 +14,10 @@ impl Iterator for BareUrlRanges<'_> {
     type Item = (usize, usize);
 
     fn next(&mut self) -> Option<Self::Item> {
-        while let Some(start) = next_url_start(self.line, self.search_start) {
-            self.search_start = start + 1;
-            if let Some((_, end)) = url_range(self.line, start) {
+        while let Some((start, body)) = next_url_start(self.line, self.search_start) {
+            self.search_start = body;
+            let end = url_end(self.line, body);
+            if end > body {
                 self.search_start = end;
                 return Some((start, end));
             }
@@ -26,17 +27,17 @@ impl Iterator for BareUrlRanges<'_> {
     }
 }
 
-fn next_url_start(line: &str, search_start: usize) -> Option<usize> {
+fn next_url_start(line: &str, search_start: usize) -> Option<(usize, usize)> {
     const SCHEMES: &[&str] = &["http://", "https://", "ftp://", "ftps://", "mailto:"];
     let remainder = &line[search_start..];
     SCHEMES
         .iter()
-        .filter_map(|scheme| remainder.find(scheme))
+        .filter_map(|scheme| remainder.find(scheme).map(|offset| (offset, scheme.len())))
         .min()
-        .map(|offset| search_start + offset)
+        .map(|(offset, len)| (search_start + offset, search_start + offset + len))
 }
 
-fn url_range(line: &str, start: usize) -> Option<(usize, usize)> {
+fn url_end(line: &str, start: usize) -> usize {
     let mut end = line.len();
     for (offset, ch) in line[start..].char_indices() {
         if ch.is_whitespace() || ch == '<' || ch == '>' {
@@ -44,10 +45,7 @@ fn url_range(line: &str, start: usize) -> Option<(usize, usize)> {
             break;
         }
     }
-    loop {
-        if end <= start {
-            break;
-        }
+    while end > start {
         match line.as_bytes()[end - 1] {
             b'.' | b',' | b';' | b':' => end -= 1,
             b')' if has_unmatched_closing_delimiter(&line[start..end], b'(', b')') => end -= 1,
@@ -55,7 +53,7 @@ fn url_range(line: &str, start: usize) -> Option<(usize, usize)> {
             _ => break,
         }
     }
-    (end > start).then_some((start, end))
+    end
 }
 
 fn has_unmatched_closing_delimiter(text: &str, open: u8, close: u8) -> bool {

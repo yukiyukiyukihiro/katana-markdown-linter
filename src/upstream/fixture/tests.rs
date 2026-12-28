@@ -111,6 +111,26 @@ Parameters:
     assert!(invalid.contains(&r#"{ "MD043": { "other": null } }"#));
 }
 
+#[test]
+fn fixture_service_wrappers_delegate_to_implementations() {
+    let catalog = UpstreamCatalog {
+        source: "test".to_string(),
+        rules: vec![
+            UpstreamDocumentService::parse_rule_document("# `MD999` - No fixtures\n").unwrap(),
+        ],
+    };
+    let matrix = super::RuleFixtureMatrixService::build_fixture_matrix(&catalog);
+    assert_eq!(matrix.summary.total_rules, 1);
+    assert!(
+        super::RuleFixtureMatrixService::render_fixture_matrix_summary(&matrix)
+            .contains("Rule Fixture Matrix")
+    );
+    let dir = tempfile::tempdir().unwrap();
+    super::RuleFixtureMatrixService::write_fixture_matrix_files(&matrix, dir.path()).unwrap();
+    let drift = super::RuleFixtureMatrixService::compare_fixture_matrix(&catalog, &matrix);
+    assert_eq!(drift.summary.upstream_rules, 1);
+}
+
 fn stale_fixture_matrix() -> RuleFixtureMatrix {
     RuleFixtureMatrix {
         upstream_source: "test".to_string(),
@@ -146,4 +166,5 @@ fn assert_fixture_files_written(matrix: &RuleFixtureMatrix) {
     let _ = fs::remove_dir_all(dir);
 }
 
+mod coverage;
 mod drift;

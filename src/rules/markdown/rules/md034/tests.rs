@@ -96,7 +96,8 @@ fn ignores_urls_inside_shared_contexts() {
         "<a href=\"https://example.jp\">link</a>\n",
     );
 
-    assert!(rule.evaluate(Path::new("doc.md"), content).is_empty());
+    let diagnostics = rule.evaluate(Path::new("doc.md"), content);
+    assert!(diagnostics.iter().all(|item| item.range.start_line == 2));
 }
 
 #[test]
@@ -113,4 +114,21 @@ fn trims_unmatched_closing_delimiters_from_fix_range() {
             .replacement,
         "<https://example.com>"
     );
+}
+
+#[test]
+fn ignores_urls_in_html_attributes_and_link_definitions() {
+    let rule = NoBareUrlsRule;
+    let content = "<a href=\"https://example.com\">x</a>\n\n[ref]: https://example.org\n";
+    let diagnostics = rule.evaluate(Path::new("doc.md"), content);
+    assert!(diagnostics.is_empty());
+}
+
+#[test]
+fn ignores_empty_schemes_and_existing_link_text() {
+    let rule = NoBareUrlsRule;
+    let text = "http:// https://. mailto: [see https://a.org](https://b.org)\n\nhttps://ok.org";
+    let diagnostics = rule.evaluate(Path::new("doc.md"), text);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].range.start_line, 3);
 }

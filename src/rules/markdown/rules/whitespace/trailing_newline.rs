@@ -62,3 +62,23 @@ impl MarkdownRule for SingleTrailingNewlineRule {
         }]
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_empty_and_newline_terminated_documents() {
+        let rule = SingleTrailingNewlineRule;
+        assert!(rule.evaluate(Path::new("doc.md"), "").is_empty());
+        assert!(rule.evaluate(Path::new("doc.md"), "text\n").is_empty());
+    }
+
+    #[test]
+    fn reports_missing_final_newline_with_fix() {
+        let diagnostics = SingleTrailingNewlineRule.evaluate(Path::new("doc.md"), "text");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].rule_id, "MD047");
+        assert_eq!(diagnostics[0].fix_info.as_ref().unwrap().replacement, "\n");
+    }
+}

@@ -30,26 +30,25 @@ macro_rules! regex_rule {
                 content: &str,
             ) -> Vec<crate::rules::markdown::MarkdownDiagnostic> {
                 let mut diags = Vec::new();
-                if let Ok(re) = ::regex::Regex::new($regex) {
-                    for (i, line) in content.lines().enumerate() {
-                        for cap in re.captures_iter(line) {
-                            if let Some(m) = cap.get(0) {
-                                diags.push(crate::rules::markdown::MarkdownDiagnostic {
-                                    file: file_path.to_path_buf(),
-                                    severity: $severity,
-                                    range: crate::rules::markdown::DiagnosticRange {
-                                        start_line: i + 1,
-                                        start_column: m.start() + 1,
-                                        end_line: i + 1,
-                                        end_column: m.end() + 1,
-                                    },
-                                    message: $desc.to_string(),
-                                    rule_id: $id.to_string(),
-                                    official_meta: self.official_meta(),
-                                    fix_info: None,
-                                });
-                            }
-                        }
+                static REGEX: std::sync::OnceLock<::regex::Regex> = std::sync::OnceLock::new();
+                let re =
+                    REGEX.get_or_init(|| ::regex::Regex::new($regex).expect("valid rule regex"));
+                for (i, line) in content.lines().enumerate() {
+                    for m in re.find_iter(line) {
+                        diags.push(crate::rules::markdown::MarkdownDiagnostic {
+                            file: file_path.to_path_buf(),
+                            severity: $severity,
+                            range: crate::rules::markdown::DiagnosticRange {
+                                start_line: i + 1,
+                                start_column: m.start() + 1,
+                                end_line: i + 1,
+                                end_column: m.end() + 1,
+                            },
+                            message: $desc.to_string(),
+                            rule_id: $id.to_string(),
+                            official_meta: self.official_meta(),
+                            fix_info: None,
+                        });
                     }
                 }
                 diags

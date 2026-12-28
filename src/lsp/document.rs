@@ -23,7 +23,7 @@ impl LspDocumentOps {
         let positions = DiagnosticPositions::new(content);
         let diagnostics = checks
             .check(&path, content, options)
-            .map_err(|err| err.to_string())?
+            .map_err(crate::output::Output::error_message)?
             .iter()
             .filter_map(|diagnostic| lsp_diagnostic(&positions, diagnostic))
             .collect::<Vec<_>>();
@@ -37,7 +37,7 @@ impl LspDocumentOps {
     ) -> Result<Value, String> {
         let formatted =
             MarkdownFormatter::format_markdown_with_lint_options(content, options, lint_options)
-                .map_err(|err| err.to_string())?
+                .map_err(crate::output::Output::error_message)?
                 .content;
 
         if formatted == content {
@@ -65,7 +65,7 @@ impl LspDocumentOps {
             options,
             lint_options,
         )
-        .map_err(|err| err.to_string())?;
+        .map_err(crate::output::Output::error_message)?;
         if formatted == content[selection.clone()] {
             return Ok(json!([]));
         }
@@ -85,7 +85,7 @@ impl LspDocumentOps {
         let positions = DiagnosticPositions::new(content);
         let diagnostics = checks
             .check(&path, content, options)
-            .map_err(|err| err.to_string())?;
+            .map_err(crate::output::Output::error_message)?;
         let actions = diagnostics
             .iter()
             .filter_map(|diagnostic| code_action(uri, &positions, diagnostic))
@@ -169,3 +169,6 @@ impl<'a> DiagnosticPositions<'a> {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests;

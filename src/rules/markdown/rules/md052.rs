@@ -25,10 +25,10 @@ impl ConfiguredRule for ReferenceLinksImagesRule {
             if !link.kind.is_reference() || link.full_range.start < ctx.body_start() {
                 continue;
             }
-            let Some(label) = link.effective_label() else {
-                continue;
-            };
-            if should_report_label(label, definitions, &ignored_labels) {
+            if link
+                .effective_label()
+                .is_some_and(|label| should_report_label(label, definitions, &ignored_labels))
+            {
                 diagnostics.push(diagnostic_for_range(ctx, &meta, link.full_range));
             }
         }
@@ -133,5 +133,28 @@ mod tests {
         let rule = ReferenceLinksImagesRule;
         let meta = rule.official_meta().expect("meta must be Some");
         assert!(!meta.is_fixable, "MD052 must not advertise a safe fix");
+    }
+
+    #[test]
+    fn reports_shortcut_reference_outside_code_and_html() {
+        let content = "[missing]\n\n`[inline]`\n\n<!-- [hidden] -->\n";
+        let ctx = DocumentContext::new(Path::new("doc.md"), content);
+        let config = crate::RuleConfig {
+            enabled: true,
+            properties: [("shortcut_syntax".to_owned(), "true".to_owned())].into(),
+        };
+        let rule = ReferenceLinksImagesRule;
+        assert!(rule.evaluate(Path::new("doc.md"), content).is_empty());
+        let diagnostics = rule.evaluate_context(&ctx, Some(&config));
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].range.start_line, 1);
+    }
+
+    #[test]
+    fn ignores_changelog_version_headings_and_nested_shortcuts() {
+        let rule = ReferenceLinksImagesRule;
+        let content = "## [v1.2.3] - Release\n\n[outer [inner]]\n";
+        let diagnostics = rule.evaluate(Path::new("doc.md"), content);
+        assert!(diagnostics.is_empty());
     }
 }

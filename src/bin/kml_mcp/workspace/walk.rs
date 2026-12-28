@@ -58,3 +58,7 @@ fn is_markdown_file(path: &Path) -> bool {
         })
         .unwrap_or(false)
 }
+
+#[cfg(test)]
+#[path = "walk_tests.rs"]
+mod tests;

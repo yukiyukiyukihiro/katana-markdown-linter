@@ -16,6 +16,13 @@ pub(super) fn diagnostics(results: Vec<LintResult>, locale: Locale) -> Vec<Diagn
 
 pub(super) fn catalog_rules(locale: Locale) -> Vec<RuleMetadata> {
     let catalog = RuleCatalogService::rule_catalog();
+    catalog_entries(catalog, locale)
+}
+
+fn catalog_entries(
+    catalog: katana_markdown_linter::catalog::RuleCatalog,
+    locale: Locale,
+) -> Vec<RuleMetadata> {
     catalog
         .active
         .into_iter()
@@ -33,4 +40,30 @@ pub(super) fn catalog_rules(locale: Locale) -> Vec<RuleMetadata> {
                 .map(|rule| RuleMetadata::from_entry(rule, "removed", locale)),
         )
         .collect()
+}
+
+pub(super) fn error_message(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_errors_keep_the_engine_message() {
+        let err = katana_markdown_linter::Error::new("unable to evaluate rule");
+        assert_eq!(error_message(err), "unable to evaluate rule");
+    }
+
+    #[test]
+    fn inactive_rules_keep_their_lifecycle_and_order() {
+        let mut catalog = RuleCatalogService::rule_catalog();
+        catalog.removed.push(catalog.active.pop().unwrap());
+        catalog.deprecated.push(catalog.active.pop().unwrap());
+        let rows = catalog_entries(catalog, Locale::En);
+        assert_eq!(rows[0].lifecycle, "active");
+        assert_eq!(rows[rows.len() - 2].lifecycle, "deprecated");
+        assert_eq!(rows.last().unwrap().lifecycle, "removed");
+    }
 }

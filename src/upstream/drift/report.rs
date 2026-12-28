@@ -44,7 +44,7 @@ fn append_drift_rows(out: &mut String, report: &DriftReport) {
 
 pub(super) fn write_report_files(report: &DriftReport, output_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(output_dir).map_err(|err| format!("{}: {err}", output_dir.display()))?;
-    let json = serde_json::to_string_pretty(report).map_err(|err| err.to_string())?;
+    let json = crate::output::Output::pretty_json(report)?;
     fs::write(output_dir.join("upstream-drift.json"), json)
         .map_err(|err| format!("{}: {err}", output_dir.display()))?;
     fs::write(

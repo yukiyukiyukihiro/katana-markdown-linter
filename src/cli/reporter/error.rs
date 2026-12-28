@@ -96,3 +96,34 @@ fn message_params(message: &str) -> MessageParams {
     params.insert("message".to_string(), message.to_string());
     params
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+
+    #[test]
+    fn constructors_keep_kind_path_and_localized_message() {
+        let path = Path::new("notes.md");
+        let cases = [
+            CliError::filesystem(path, "disk"),
+            CliError::filesystem_message("io".into()),
+            CliError::glob("pattern".into()),
+            CliError::config(path, "bad config".into()),
+            CliError::rule(path, "bad rule".into()),
+        ];
+        assert_eq!(cases[0].path.as_deref(), Some("notes.md"));
+        assert_eq!(cases[1].path, None);
+        assert_eq!(cases[2].message_id, "glob.error");
+        assert_eq!(cases[3].kind, "config");
+        assert!(cases[4].localized_message(Locale::En).contains("bad rule"));
+        assert!(cases[0].message_params.contains_key("message"));
+    }
+
+    #[test]
+    fn input_errors_map_to_matching_cli_error() {
+        let fs = CliError::from_input_expand_error(InputExpandError::Filesystem("fs".into()));
+        let glob = CliError::from_input_expand_error(InputExpandError::Glob("glob".into()));
+        assert_eq!(fs.message_id, "filesystem.error");
+        assert_eq!(glob.message_id, "glob.error");
+    }
+}

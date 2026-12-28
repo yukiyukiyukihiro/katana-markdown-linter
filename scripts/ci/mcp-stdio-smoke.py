@@ -140,7 +140,9 @@ class McpStdioSmoke:
     def stop_server(self) -> None:
         if self.process is None:
             return
-        self.process.terminate()
+        # 入力を閉じ、処理中の応答と終了処理を完了させる。
+        if self.process.stdin:
+            self.process.stdin.close()
         try:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:

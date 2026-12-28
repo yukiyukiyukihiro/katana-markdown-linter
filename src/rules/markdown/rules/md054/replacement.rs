@@ -87,7 +87,7 @@ fn underscores_inside_words(label: &str) -> bool {
 
 fn expand_autolink(source: &str, style: LinkStyle) -> Option<String> {
     let label = source.strip_prefix('<')?.strip_suffix('>')?;
-    if !plain_label(label) {
+    if !plain_label(label) || label.chars().any(char::is_whitespace) {
         return None;
     }
     let prefix = if style == LinkStyle::Email {
@@ -131,3 +131,6 @@ fn expand_reference(
     }
     Some(format!("{text}({target})"))
 }
+
+#[cfg(test)]
+mod tests;

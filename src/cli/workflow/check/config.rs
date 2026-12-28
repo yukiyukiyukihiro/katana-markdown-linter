@@ -58,3 +58,7 @@ pub(super) fn has_blocking_errors(report: &CliReport, ignore_config_errors: bool
             || error.message_id.as_str() == "config.error"
     })
 }
+
+#[cfg(test)]
+#[path = "config_tests.rs"]
+mod tests;

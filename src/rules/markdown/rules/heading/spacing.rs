@@ -144,3 +144,7 @@ fn is_front_matter_line(ctx: &DocumentContext<'_>, line_index: usize) -> bool {
         front_matter.start <= line.content_range.start && line.full_range.end <= front_matter.end
     })
 }
+
+#[cfg(test)]
+#[path = "spacing_tests.rs"]
+mod tests;

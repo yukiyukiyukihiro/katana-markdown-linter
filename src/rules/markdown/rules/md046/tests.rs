@@ -1,4 +1,6 @@
+use super::*;
 use crate::{LintOptions, MarkdownLinter};
+use std::path::Path;
 
 #[test]
 fn ignores_indented_lines_inside_fenced_diagrams() {
@@ -53,4 +55,20 @@ fn pure_indented_only_document_emits_no_diagnostic() {
     let results = MarkdownLinter::lint(content, &LintOptions::default()).expect("lint runs");
 
     assert!(results.iter().all(|r| r.rule_id != "MD046"));
+}
+
+#[test]
+fn fenced_replacement_handles_unterminated_and_blank_lines() {
+    let plain = DocumentContext::new(Path::new("doc.md"), "not indented");
+    assert!(build_fenced_replacement(&plain, plain.lines()).is_none());
+    let ctx = DocumentContext::new(Path::new("doc.md"), "    code");
+    assert_eq!(
+        build_fenced_replacement(&ctx, ctx.lines()),
+        Some("```\ncode\n```".into())
+    );
+    let ctx = DocumentContext::new(Path::new("doc.md"), "  \n");
+    assert_eq!(
+        build_fenced_replacement(&ctx, ctx.lines()),
+        Some("```\n\n```".into())
+    );
 }

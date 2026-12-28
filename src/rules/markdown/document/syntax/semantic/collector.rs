@@ -80,9 +80,7 @@ impl SemanticIndexBuilder {
     }
 
     fn start_scope(&mut self, tag: &Tag<'_>, event_start: usize, range: &Range<usize>) {
-        if let Some(kind) = scope_kind(tag) {
-            self.open_scope(kind, tag, event_start, range);
-        }
+        self.open_scope(scope_kind(tag), tag, event_start, range);
 
         self.record_emphasis(tag, range);
     }
@@ -176,5 +174,20 @@ impl SemanticIndexBuilder {
                 remove_open_scope(&mut self.open_block_scopes, open.scope_index);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unmatched_end_tags_preserve_open_scopes() {
+        let mut builder = SemanticIndexBuilder::new(false, false);
+        builder.push(&Event::End(TagEnd::Strong), 0..0);
+        assert!(builder.finish("").emphasis_spans.is_empty());
+        let mut scopes = vec![1, 2];
+        remove_open_scope(&mut scopes, 3);
+        assert_eq!(scopes, [1, 2]);
     }
 }

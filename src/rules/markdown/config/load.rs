@@ -32,24 +32,28 @@ impl MarkdownLintConfig {
     }
 
     pub fn create_default_file(path: &Path) -> Result<Self, Error> {
-        let mut file = match fs::File::create_new(path) {
+        let file = match fs::File::create_new(path) {
             Ok(file) => file,
             Err(err) if err.kind() == ErrorKind::AlreadyExists => return Self::load_required(path),
             Err(err) => return Err(Error::new(format!("failed to create config: {err}"))),
         };
         let config = Self::default();
-        serde_json::to_writer_pretty(&mut file, &config.raw)
-            .map_err(|err| Error::new(format!("failed to write config: {err}")))?;
-        file.flush()
-            .map_err(|err| Error::new(format!("failed to flush config: {err}")))?;
+        config.write_to(std::io::BufWriter::new(file))?;
         Ok(config)
     }
 
     pub fn save(&self, path: &Path) -> Result<(), Error> {
-        let json_str = serde_json::to_string_pretty(&self.raw)
-            .map_err(|err| Error::new(format!("failed to serialize config: {err}")))?;
-        fs::write(path, json_str)
-            .map_err(|err| Error::new(format!("failed to write config: {err}")))
+        let file = fs::File::create(path)
+            .map_err(|err| Error::new(format!("failed to write config: {err}")))?;
+        self.write_to(std::io::BufWriter::new(file))
+    }
+
+    fn write_to(&self, mut writer: impl Write) -> Result<(), Error> {
+        serde_json::to_writer_pretty(&mut writer, &self.raw)
+            .map_err(|err| Error::new(format!("failed to write config: {err}")))?;
+        writer
+            .flush()
+            .map_err(|err| Error::new(format!("failed to flush config: {err}")))
     }
 
     pub fn create_default() -> Self {
@@ -64,10 +68,13 @@ impl MarkdownLintConfig {
 
     pub fn set_rule_property(&mut self, rule_id: &str, prop_key: &str, value: Value) {
         if let Some(obj) = self.raw.as_object_mut() {
-            ensure_rule_object(obj, rule_id);
-            if let Some(rule_obj) = obj.get_mut(rule_id).and_then(|value| value.as_object_mut()) {
-                rule_obj.insert(prop_key.to_string(), value);
+            let entry = obj
+                .entry(rule_id)
+                .or_insert_with(|| Value::Object(Map::new()));
+            if !entry.is_object() {
+                *entry = Value::Object(Map::new());
             }
+            entry[prop_key] = value;
         }
     }
 
@@ -76,12 +83,6 @@ impl MarkdownLintConfig {
             .get(rule_id)
             .and_then(|value| value.as_object())
             .and_then(|obj| obj.get(prop_key))
-    }
-}
-
-fn ensure_rule_object(obj: &mut Map<String, Value>, rule_id: &str) {
-    if !obj.contains_key(rule_id) || !obj[rule_id].is_object() {
-        obj.insert(rule_id.to_string(), Value::Object(Map::new()));
     }
 }
 
@@ -97,5 +98,35 @@ fn absent(path: &Path) -> Result<bool, Error> {
         Ok(_) => Ok(false),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(true),
         Err(err) => Err(read_error(path, err)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_only_outputs_report_write_and_flush_errors() {
+        let input = tempfile::NamedTempFile::new().unwrap();
+        let readonly = || fs::File::open(input.path()).unwrap();
+        let config = MarkdownLintConfig::default();
+        let write = config
+            .write_to(std::io::BufWriter::with_capacity(1, readonly()))
+            .unwrap_err();
+        assert!(write.to_string().contains("failed to write config"));
+        let flush = config
+            .write_to(std::io::BufWriter::new(readonly()))
+            .unwrap_err();
+        assert!(flush.to_string().contains("failed to flush config"));
+    }
+
+    #[test]
+    fn invalid_paths_cannot_be_treated_as_missing_configs() {
+        let path = Path::new("bad\0name");
+        assert!(absent(path).is_err());
+        assert!(crate::ConfigLoader::load_effective_config(path, Some(path))
+            .err()
+            .unwrap()
+            .contains("cannot inspect config"));
     }
 }

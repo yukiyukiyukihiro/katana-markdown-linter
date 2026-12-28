@@ -23,7 +23,7 @@ pub(super) fn load_documents<T>(
     Ok(documents)
 }
 
-fn is_rule_doc(path: &Path) -> bool {
+pub(super) fn is_rule_doc(path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
         return false;
     };

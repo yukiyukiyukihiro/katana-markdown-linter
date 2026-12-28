@@ -354,7 +354,7 @@ If workflow job names are changed, update branch protection in the same change. 
 ### Coverage blocking gate fails
 
 - Add tests for the newly uncovered paths.
-- If the gap is intentional, update `scripts/ci/coverage-baseline.txt` in the same review and explain why the baseline increased.
+- Run `just coverage-blocking` again. Both the default and all-feature Rust test suites must have zero uncovered lines and functions before release.
 
 ### GitHub Release was created but crates.io publish failed
 

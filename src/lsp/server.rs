@@ -82,3 +82,6 @@ impl LspServer {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

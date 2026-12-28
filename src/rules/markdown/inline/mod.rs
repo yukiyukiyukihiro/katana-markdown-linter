@@ -23,3 +23,19 @@ pub use types::{
     InlineCodeSpan, InlineHtmlAttribute, InlineHtmlElement, InlineLink, InlineLinkKind,
     ReferenceDefinition,
 };
+
+pub(in crate::rules::markdown) const MAX_LABEL_CHARACTERS: usize = 999;
+
+pub(in crate::rules::markdown) fn valid_label(label: &str) -> bool {
+    label_length_allowed(label)
+        && !label
+            .match_indices(['[', ']'])
+            .any(|(index, _)| !is_escaped(label, index))
+}
+
+pub(in crate::rules::markdown) fn label_length_allowed(label: &str) -> bool {
+    label.len() <= MAX_LABEL_CHARACTERS || label.chars().nth(MAX_LABEL_CHARACTERS).is_none()
+}
+
+#[cfg(test)]
+mod boundaries;

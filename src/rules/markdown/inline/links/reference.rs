@@ -12,10 +12,11 @@ pub(super) fn reference_link<'a>(
     image: bool,
 ) -> Option<InlineLink<'a>> {
     let label_start = label_open_local + 1;
-    let label_close = find_unescaped(line.text, label_start, b']')?;
-    if find_unescaped(&line.text[..label_close], label_start, b'[').is_some() {
-        return None;
-    }
+    let label_close = label_end(
+        line.text,
+        label_start,
+        &line.text[text_start_local..text_close_local],
+    )?;
     let collapsed = label_start == label_close;
     let label = (!collapsed).then_some(&line.text[label_start..label_close]);
     Some(InlineLink {
@@ -47,4 +48,17 @@ fn reference_kind(image: bool, collapsed: bool) -> InlineLinkKind {
         (false, true) => InlineLinkKind::ReferenceCollapsed,
         (false, false) => InlineLinkKind::ReferenceFull,
     }
+}
+
+fn label_end(line: &str, start: usize, text: &str) -> Option<usize> {
+    let end = find_unescaped(line, start, b']')?;
+    if find_unescaped(&line[..end], start, b'[').is_some() {
+        return None;
+    }
+    let effective = if start == end {
+        text
+    } else {
+        &line[start..end]
+    };
+    super::super::valid_label(effective).then_some(end)
 }

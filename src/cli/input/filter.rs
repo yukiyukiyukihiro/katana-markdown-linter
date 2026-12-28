@@ -1,7 +1,18 @@
 use super::super::args::Cli;
-use super::InputExpandError;
 use glob::Pattern;
 use std::path::PathBuf;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum InputExpandError {
+    Filesystem(String),
+    Glob(String),
+}
+
+impl InputExpandError {
+    pub(super) fn glob(error: impl std::fmt::Display) -> Self {
+        Self::Glob(error.to_string())
+    }
+}
 
 pub(super) fn filter_paths(
     paths: Vec<PathBuf>,
@@ -28,6 +39,6 @@ pub(super) fn filter_paths(
 fn compile_patterns(patterns: &[String]) -> Result<Vec<Pattern>, InputExpandError> {
     patterns
         .iter()
-        .map(|pattern| Pattern::new(pattern).map_err(|err| InputExpandError::Glob(err.to_string())))
+        .map(|pattern| Pattern::new(pattern).map_err(InputExpandError::glob))
         .collect()
 }

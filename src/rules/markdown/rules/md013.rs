@@ -108,6 +108,8 @@ fn tail_after_byte_limit(line: &str, limit: usize) -> &str {
 mod tests {
     use super::LineLengthRule;
     use crate::rules::markdown::MarkdownRule;
+    use crate::RuleConfig;
+    use std::collections::HashMap;
     use std::path::Path;
 
     #[test]
@@ -120,5 +122,42 @@ mod tests {
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].rule_id, "MD013");
+    }
+
+    #[test]
+    fn strict_mode_reports_non_whitespace_tail() {
+        let config = RuleConfig {
+            enabled: true,
+            properties: HashMap::from([
+                ("line_length".to_owned(), "3".to_owned()),
+                ("strict".to_owned(), "true".to_owned()),
+            ]),
+        };
+        let diagnostics =
+            LineLengthRule.evaluate_configured(Path::new("doc.md"), "abcdef", Some(&config));
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].rule_id, "MD013");
+    }
+
+    #[test]
+    fn non_strict_mode_ignores_non_whitespace_tail() {
+        let config = RuleConfig {
+            enabled: true,
+            properties: HashMap::from([("line_length".to_owned(), "3".to_owned())]),
+        };
+        let diagnostics =
+            LineLengthRule.evaluate_configured(Path::new("doc.md"), "abcdef", Some(&config));
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn unicode_tail_without_following_boundary_is_safe() {
+        let config = RuleConfig {
+            enabled: true,
+            properties: HashMap::from([("line_length".to_owned(), "3".to_owned())]),
+        };
+        let diagnostics =
+            LineLengthRule.evaluate_configured(Path::new("doc.md"), "ab界", Some(&config));
+        assert!(diagnostics.is_empty());
     }
 }

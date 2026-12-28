@@ -134,6 +134,14 @@ mod tests {
     }
 
     #[test]
+    fn ignores_images() {
+        let rule = ProhibitedLinkTextRule;
+        let diagnostics = rule.evaluate(Path::new("doc.md"), "![click here](image.png)");
+
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
     fn ignores_html_anchor_text() {
         let rule = ProhibitedLinkTextRule;
         let content = concat!(

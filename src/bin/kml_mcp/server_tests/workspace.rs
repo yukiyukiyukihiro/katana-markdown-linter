@@ -48,10 +48,11 @@ async fn apply_requires_opt_in_and_updates_workspace_file() {
         })
     };
 
-    let err = match server.fix_file_apply(request(false)).await {
-        Ok(_) => panic!("apply flag should be required"),
-        Err(message) => message,
-    };
+    let err = server
+        .fix_file_apply(request(false))
+        .await
+        .err()
+        .expect("apply flag should be required");
     assert!(err.contains("apply: true"));
 
     let Json(apply) = server
@@ -117,17 +118,15 @@ async fn workspace_policy_rejects_symbolic_paths() {
 }
 
 async fn workspace_path_error(server: &KmlMcpServer, path: &str) -> String {
-    match server
+    server
         .check_file(Parameters(FileRequest {
             path: path.to_string(),
             config_path: None,
             locale: None,
         }))
         .await
-    {
-        Ok(_) => panic!("forbidden workspace path was accepted: {path}"),
-        Err(message) => message,
-    }
+        .err()
+        .expect("workspace path must be rejected")
 }
 
 #[tokio::test]
@@ -137,19 +136,20 @@ async fn check_file_reports_non_utf8_file_as_error() {
         .expect("binary fixture should be written");
     let server = server_for_workspace(workspace.path());
 
-    let message = match server
+    let message = server
         .check_file(Parameters(FileRequest {
             path: "binary.md".to_string(),
             config_path: None,
             locale: None,
         }))
         .await
-    {
-        Ok(_) => panic!("non UTF-8 Markdown should fail"),
-        Err(message) => message,
-    };
+        .err()
+        .expect("non UTF-8 Markdown should fail");
 
-    assert!(message.contains("not UTF-8") || message.contains("could not be read"));
+    assert!(
+        message.starts_with("file is not UTF-8 or could not be read:"),
+        "{message}"
+    );
 }
 
 fn workspace_with_bad_heading(name: &str) -> TempDir {
@@ -161,4 +161,25 @@ fn workspace_with_bad_heading(name: &str) -> TempDir {
         "{ \"default\": true }\n",
     );
     workspace
+}
+
+#[tokio::test]
+async fn directory_results_keep_valid_files_and_identify_invalid_utf8() {
+    let dir = workspace_with_bad_heading("mixed");
+    std::fs::write(dir.path().join("invalid.md"), INVALID_UTF8_PREFIX).unwrap();
+    let server = server_for_workspace(dir.path());
+    let Json(report) = server
+        .check_directory(Parameters(DirectoryRequest {
+            path: ".".into(),
+            config_path: None,
+            locale: None,
+            respect_gitignore: Some(false),
+        }))
+        .await
+        .unwrap();
+    assert_eq!(report.files.len(), 1);
+    assert_eq!(report.files[0].path, "bad.md");
+    assert_eq!(report.errors.len(), 1);
+    assert_eq!(report.errors[0].path, "invalid.md");
+    assert!(report.errors[0].message.contains("UTF-8"));
 }

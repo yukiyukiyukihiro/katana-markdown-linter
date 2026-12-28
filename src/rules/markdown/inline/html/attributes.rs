@@ -91,3 +91,18 @@ fn consume_unquoted_value(line: &str, start: usize, end: usize) -> usize {
     }
     cursor
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn truncated_attribute_values_have_no_rewrite_range() {
+        for text in ["src=", "src='missing"] {
+            let doc =
+                crate::rules::markdown::DocumentContext::new(std::path::Path::new("doc.md"), text);
+            let value = parse_attribute_value(&doc.lines()[0], 3, text.len());
+            assert_eq!(value, (None, None, text.len()));
+        }
+    }
+}

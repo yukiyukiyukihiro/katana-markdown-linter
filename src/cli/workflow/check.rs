@@ -174,3 +174,7 @@ fn write_fixed_content(
     fs::write(path, fixed_content)?;
     Ok(true)
 }
+
+#[cfg(test)]
+#[path = "check/file_tests.rs"]
+mod file_tests;

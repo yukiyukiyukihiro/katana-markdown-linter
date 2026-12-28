@@ -104,7 +104,6 @@ impl FixEngine {
 mod tests {
     use super::*;
     use crate::{Fix, FixSafety, Severity};
-    use std::cell::Cell;
 
     fn diagnostic(rule_id: &str, content: &str, replacement: &str) -> LintResult {
         let index = content.find(replacement).unwrap_or(0);
@@ -137,36 +136,42 @@ mod tests {
     }
 
     #[test]
-    fn reports_exact_text_cycle() {
-        let initial = vec![diagnostic("MD018", "a", "b")];
-        let mut checks = 0;
-        let error = FixEngine::run("a", initial, 8, false, |content| {
-            checks += 1;
-            Ok(vec![diagnostic(
-                "MD018",
-                content,
-                if content == "b" { "a" } else { "b" },
-            )])
-        })
-        .unwrap_err();
-        assert!(error.to_string().contains("cycle"));
-        assert_eq!(checks, 1);
+    fn budget_distinguishes_stable_content_from_a_cycle_and_pending_edits() {
+        for (next, budget, failure) in [
+            (None, 1, None),
+            (None, 2, None),
+            (Some("a"), 8, Some("cycle")),
+            (Some("c"), 1, Some("did not converge")),
+        ] {
+            let initial = vec![diagnostic("MD018", "a", "b")];
+            let mut checks = 0;
+            let result = FixEngine::run("a", initial, budget, false, |content| {
+                checks += 1;
+                assert_eq!(content, "b");
+                Ok(next
+                    .into_iter()
+                    .map(|to| diagnostic("MD018", content, to))
+                    .collect())
+            });
+            assert_eq!(checks, 1);
+            if let Some(message) = failure {
+                assert!(result.unwrap_err().to_string().contains(message));
+            } else {
+                let fixed = result.unwrap();
+                assert_eq!(fixed.content, "b");
+                assert_eq!(fixed.applied_fixes, 1);
+            }
+        }
     }
 
     #[test]
-    fn errors_when_editable_fixes_remain_at_budget() {
+    fn recheck_failure_cannot_return_a_partial_fix() {
         let initial = vec![diagnostic("MD018", "a", "b")];
-        let checks = Cell::new(0);
-        let error = FixEngine::run("a", initial, 1, false, |content| {
-            let call = checks.get();
-            checks.set(call + 1);
-            Ok(vec![diagnostic(
-                "MD018",
-                content,
-                if call == 0 { "c" } else { "d" },
-            )])
+        let error = FixEngine::run("a", initial, 2, false, |text| {
+            assert_eq!(text, "b");
+            Err(crate::Error::new("cannot recheck"))
         })
         .unwrap_err();
-        assert!(error.to_string().contains("did not converge"));
+        assert_eq!(error.to_string(), "cannot recheck");
     }
 }

@@ -122,3 +122,49 @@ fn active_rule_description_translation_status_is_explicit() {
     }
     assert!(!I18nRuleDescriptionService::has_rule_description_translation("MD999", Locale::Ja));
 }
+
+#[test]
+fn japanese_messages_keep_the_diagnostic_parameters() {
+    let mut params = MessageCatalog::diagnostic_message_params("MD001", "", "bad");
+    let render = |id| MessageCatalog::render_message(Locale::Ja, id, &params, "fallback");
+    for (id, fragment) in [
+        ("summary.no_files", "見つかりません"),
+        ("summary.statistics", "files_with_issues: 0"),
+        ("fix.fixed_count", "0 件の問題"),
+        ("format.formatted_count", "0 件の整形"),
+        ("config.invalid_type", "MD001 の型"),
+        ("config.fix_or_ignore_advice", "--ignore-config-errors"),
+        ("config.unrecognized", "fallback"),
+        ("filesystem.error", "ファイルシステムエラー"),
+        ("rule.error", "ルール実行エラー"),
+    ] {
+        assert!(render(id).contains(fragment), "{id}");
+    }
+    params.insert("rule_id".into(), "md-broken-link".into());
+    assert_eq!(
+        MessageCatalog::render_message(Locale::Ja, "rule.generic", &params, "missing.md"),
+        "ローカルリンクが壊れています: missing.md"
+    );
+}
+
+#[test]
+fn heading_messages_and_locale_errors_keep_the_actual_input() {
+    let params =
+        MessageCatalog::diagnostic_message_params("MD001", "", "[Expected: h2, Actual: h4]");
+    let message =
+        MessageCatalog::render_message(Locale::Ja, "rule.MD001.heading_increment", &params, "");
+    assert!(
+        message.contains("h2") && message.contains("h4"),
+        "{message}"
+    );
+    let err = Locale::resolve(Some("zz")).unwrap_err().to_string();
+    assert!(err.contains("zz") && err.contains("ja"));
+}
+
+#[test]
+fn japanese_message_for_unknown_rules_includes_the_rule_id() {
+    assert_eq!(
+        I18nRuleDescriptionService::localized_rule_message("custom", "detail", Locale::Ja),
+        "ルール custom: detail"
+    );
+}

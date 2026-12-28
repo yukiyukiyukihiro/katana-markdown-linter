@@ -1,9 +1,9 @@
 use super::COMMONMARK_OPTIONS;
 use crate::rules::markdown::document::SourceRange;
-use crate::rules::markdown::inline::is_escaped;
+use crate::rules::markdown::inline::{
+    is_escaped, label_length_allowed, valid_label, MAX_LABEL_CHARACTERS,
+};
 use pulldown_cmark::{Parser, RefDefs};
-
-const MAX_LABEL_CHARACTERS: usize = 999;
 
 pub(in crate::rules::markdown::document) fn definition_ranges(
     source: &str,
@@ -19,6 +19,15 @@ pub(in crate::rules::markdown::document) fn definition_ranges(
     definitions
 }
 
+fn valid_definition(raw: &str, name: &str) -> bool {
+    let raw = &raw[1..];
+    let label = raw
+        .match_indices("]:")
+        .find(|(i, _)| !is_escaped(raw, *i))
+        .map_or(name, |(i, _)| &raw[..i]);
+    label_length_allowed(label)
+}
+
 fn body_definitions(source: &str) -> Vec<(SourceRange, String)> {
     if !source.contains("]:") {
         return Vec::new();
@@ -27,6 +36,7 @@ fn body_definitions(source: &str) -> Vec<(SourceRange, String)> {
     let originals = parser.reference_definitions();
     let mut definitions: Vec<_> = originals
         .iter()
+        .filter(|(name, def)| valid_definition(&source[def.span.clone()], name))
         .map(|(name, def)| {
             let span = def.span.clone();
             (
@@ -38,8 +48,8 @@ fn body_definitions(source: &str) -> Vec<(SourceRange, String)> {
             )
         })
         .collect();
-    if !definitions.is_empty() && source.matches("]:").count() > definitions.len() {
-        collect_duplicates(source, originals, &mut definitions);
+    if source.matches("]:").count() > definitions.len() {
+        collect_unindexed_definitions(source, originals, &mut definitions);
     }
     definitions.sort_unstable_by_key(|(range, _)| range.start);
     definitions
@@ -47,7 +57,7 @@ fn body_definitions(source: &str) -> Vec<(SourceRange, String)> {
 
 /* WHY: パーサーが保持するのは同名の先頭定義だけ。後続候補のラベルを
 一時的に短い識別子に置き換え、同じパーサーで本文・HTMLと定義を区別する。 */
-fn collect_duplicates(
+fn collect_unindexed_definitions(
     source: &str,
     originals: &RefDefs<'_>,
     definitions: &mut Vec<(SourceRange, String)>,
@@ -87,7 +97,7 @@ fn number_candidates(source: &str, originals: &RefDefs<'_>) -> (String, Vec<Mark
     let labels = (0usize..)
         .map(|i| format!("@{i}"))
         .filter(|id| originals.get(id).is_none());
-    for ((start, end, name), label) in duplicate_candidates(source, originals).zip(labels) {
+    for ((start, end, name), label) in unindexed_candidates(source, originals).zip(labels) {
         numbered.push_str(&source[cursor..start]);
         let offset = numbered.len();
         numbered.push('[');
@@ -105,7 +115,7 @@ fn number_candidates(source: &str, originals: &RefDefs<'_>) -> (String, Vec<Mark
     (numbered, markers)
 }
 
-fn duplicate_candidates<'a>(
+fn unindexed_candidates<'a>(
     source: &'a str,
     originals: &'a RefDefs<'a>,
 ) -> impl Iterator<Item = (usize, usize, String)> + 'a {
@@ -131,23 +141,39 @@ fn candidate_label(
         .map(|(index, _)| lower + index)
         .find(|&index| !is_escaped(source, index))?;
     let label = &source[start + 1..end];
+    if !valid_label(label) || label.trim_ascii().is_empty() {
+        return None;
+    }
     let name = if label.contains('\n') {
         multiline_name(source, start, end)?
     } else {
-        if label.chars().count() > MAX_LABEL_CHARACTERS {
-            return None;
-        }
         label.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
     };
-    let first = originals.get(&name)?;
-    (start >= first.span.end).then_some((start, name))
+    if let Some(first) = originals.get(&name) {
+        return (start >= first.span.end).then_some((start, name));
+    }
+    /* WHY: pulldown-cmark 0.13 は非ASCIIのバイト数で有効なラベルを
+    落とすことがある。短い識別子で元の位置が定義かどうかを再検証する。 */
+    (label.len() > MAX_LABEL_CHARACTERS && !label.is_ascii()).then_some((start, name))
 }
 
 fn multiline_name(source: &str, open: usize, close: usize) -> Option<String> {
     /* WHY: 引用記号や空行がラベルの一部になるかは、元の行頭を含めて判定する。 */
     let start = source[..open].rfind('\n').map_or(0, |i| i + 1);
-    let candidate = format!("{}]: /url", &source[start..close]);
+    let label = &source[open + 1..close];
+    /* WHY: 非ASCII文字を1バイトに写し、改行・引用の構文判定後に元の文字へ戻す。 */
+    let ascii: String = label
+        .chars()
+        .map(|c| if c.is_ascii() { c } else { 'x' })
+        .collect();
+    let candidate = format!("{}[{ascii}]: /url", &source[start..open]);
     let parser = Parser::new_ext(&candidate, COMMONMARK_OPTIONS);
-    let (name, def) = parser.reference_definitions().iter().next()?;
-    (def.span.start == open - start).then(|| name.to_owned())
+    let (name, _) = parser
+        .reference_definitions()
+        .iter()
+        .find(|(_, def)| def.span.start == open - start)?;
+    let mut originals = label.chars().filter(|c| *c == 'x' || !c.is_ascii());
+    name.chars()
+        .map(|c| if c == 'x' { originals.next() } else { Some(c) })
+        .collect()
 }

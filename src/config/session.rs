@@ -62,9 +62,7 @@ impl ConfigSession {
     pub(crate) fn load_for_path(&mut self, path: &Path) -> Result<Arc<PreparedConfig>, String> {
         let key = match &self.explicit {
             Some(_) => LookupKey::Explicit,
-            None => {
-                LookupKey::Directory(path.parent().unwrap_or_else(|| Path::new("")).to_path_buf())
-            }
+            None => LookupKey::Directory(path.parent().unwrap_or(path).to_path_buf()),
         };
         let explicit = self.explicit.as_deref();
         let source = self

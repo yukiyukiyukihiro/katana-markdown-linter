@@ -47,11 +47,14 @@ const STUB_RULES: &[RuleFactory] = &[
 ];
 
 pub(super) fn build_user_configurable_rules() -> Vec<Box<dyn MarkdownRule>> {
-    let mut all: Vec<Box<dyn MarkdownRule>> = super::official::build_official_rules()
+    register_fallbacks(super::official::build_official_rules())
+}
+
+fn register_fallbacks(rules: Vec<Box<dyn MarkdownRule>>) -> Vec<Box<dyn MarkdownRule>> {
+    let mut all = rules
         .into_iter()
         .filter(|rule| rule.official_meta().is_some())
-        .collect();
-
+        .collect::<Vec<_>>();
     let stubs = STUB_RULES.iter().map(|build| build());
 
     let existing_ids: std::collections::HashSet<&str> = all.iter().map(|rule| rule.id()).collect();
@@ -63,4 +66,20 @@ pub(super) fn build_user_configurable_rules() -> Vec<Box<dyn MarkdownRule>> {
 
     all.sort_by_key(|rule| rule.id());
     all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn missing_checks_keep_their_metadata_but_do_not_report_fake_findings() {
+        let rules = register_fallbacks(vec![]);
+        assert_eq!(rules.len(), STUB_RULES.len());
+        for rule in rules {
+            assert_eq!(rule.official_meta().unwrap().code, rule.id());
+            assert!(rule.evaluate(Path::new("file.md"), "#Title\n").is_empty());
+        }
+    }
 }

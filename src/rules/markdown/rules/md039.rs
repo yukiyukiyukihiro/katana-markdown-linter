@@ -32,16 +32,13 @@ impl MarkdownRule for NoSpacesInLinksRule {
             if link.kind.is_image() {
                 continue;
             }
-            let Some(text) = link.text else {
+            let Some((text, text_range)) = link.text.zip(link.text_range) else {
                 continue;
             };
             let trimmed = text.trim();
             if trimmed.is_empty() || trimmed == text {
                 continue;
             }
-            let Some(text_range) = link.text_range else {
-                continue;
-            };
             let full_range = ctx.diagnostic_range(link.full_range);
             let fix_range = ctx.diagnostic_range(text_range);
             diagnostics.push(MarkdownDiagnostic {
@@ -122,6 +119,12 @@ mod tests {
         let rule = NoSpacesInLinksRule;
         let diagnostics = rule.evaluate(Path::new("doc.md"), "``[ text ](target)``\n`[ text ][]");
 
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn ignores_empty_link_text() {
+        let diagnostics = NoSpacesInLinksRule.evaluate(Path::new("doc.md"), "[](url)\n");
         assert!(diagnostics.is_empty());
     }
 }

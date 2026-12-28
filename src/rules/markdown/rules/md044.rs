@@ -112,3 +112,20 @@ fn is_word_boundary(line: &str, start: usize, end: usize) -> bool {
         .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
     !before && !after
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn proper_name_matching_rejects_boundaries_and_inline_code() {
+        let ctx = DocumentContext::new(Path::new("x.md"), "`acme` Acme ACME\n");
+        assert!(proper_name_fixes(&ctx, 0, ctx.lines()[0].text, &["ACME".into()], true).is_empty());
+        assert!(is_word_boundary(" ACME ", 1, 5));
+        assert!(!is_word_boundary("xACME ", 1, 5));
+        assert!(
+            proper_name_fixes(&ctx, 0, ctx.lines()[0].text, &["acme".into()], false).is_empty()
+        );
+    }
+}

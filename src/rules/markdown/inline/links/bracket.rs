@@ -18,15 +18,13 @@ pub(super) fn matching_bracket(
             cursor += 1;
             continue;
         }
-        match bytes[cursor] {
-            b'[' => depth += 1,
-            b']' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(cursor);
-                }
+        if bytes[cursor] == b'[' {
+            depth += 1;
+        } else {
+            depth -= 1;
+            if depth == 0 {
+                return Some(cursor);
             }
-            _ => {}
         }
         cursor += 1;
     }

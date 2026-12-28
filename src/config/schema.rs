@@ -90,22 +90,26 @@ impl ConfigSchemaGenerator {
     fn rule_properties(&self, rule: &OfficialRuleMeta) -> Map<String, Value> {
         let mut properties = Map::new();
         let mut enabled_schema = property_schema(&ENABLED_RULE_PROPERTY);
-        if let Value::Object(schema) = &mut enabled_schema {
-            schema.remove("default");
-            schema.insert(
-                "description".to_string(),
-                Value::String(format!("Enable or disable {}.", rule.code)),
-            );
-        }
-        properties.insert(ENABLED_RULE_PROPERTY.key.to_string(), enabled_schema);
+        enabled_schema.remove("default");
+        enabled_schema.insert(
+            "description".to_string(),
+            Value::String(format!("Enable or disable {}.", rule.code)),
+        );
+        properties.insert(
+            ENABLED_RULE_PROPERTY.key.to_string(),
+            Value::Object(enabled_schema),
+        );
         for property in rule.properties {
-            properties.insert(property.key.to_string(), property_schema(property));
+            properties.insert(
+                property.key.to_string(),
+                Value::Object(property_schema(property)),
+            );
         }
         properties
     }
 }
 
-fn property_schema(property: &RuleProperty) -> Value {
+fn property_schema(property: &RuleProperty) -> Map<String, Value> {
     let mut schema = Map::new();
     schema.insert(
         "description".to_string(),
@@ -115,7 +119,7 @@ fn property_schema(property: &RuleProperty) -> Value {
 
     insert_type_schema(&mut schema, property);
 
-    Value::Object(schema)
+    schema
 }
 
 fn insert_type_schema(schema: &mut Map<String, Value>, property: &RuleProperty) {

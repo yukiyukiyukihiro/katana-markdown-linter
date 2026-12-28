@@ -84,3 +84,20 @@ pub(super) fn render<'a>(content: &str, edits: impl Iterator<Item = &'a Edit<'a>
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod selection_tests {
+    #[test]
+    fn selected_edits_are_rechecked_only_for_nonempty_groups() {
+        let mut chosen = [false, false];
+        let mut calls = 0;
+        for (candidates, count) in [(&[][..], 0), (&[0, 1][..], 3)] {
+            super::select_preserving(&mut chosen, candidates, &mut |trial| {
+                calls += 1;
+                !trial[1]
+            });
+            assert_eq!(calls, count);
+            assert_eq!(chosen, [!candidates.is_empty(), false]);
+        }
+    }
+}

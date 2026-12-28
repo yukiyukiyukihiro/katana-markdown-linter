@@ -1,7 +1,13 @@
+#[path = "workspace/results.rs"]
+mod results;
+pub(crate) use results::{DirectoryLint, FileError, FileFixApply, FileFixPreview, FileLint};
 #[path = "workspace/diff.rs"]
 mod diff;
 #[path = "workspace/path.rs"]
 mod path;
+#[cfg(test)]
+#[path = "workspace_tests.rs"]
+mod tests;
 #[path = "workspace/walk.rs"]
 mod walk;
 
@@ -19,7 +25,7 @@ pub(crate) struct Workspace {
 
 impl Workspace {
     pub(crate) fn current() -> Result<Self, String> {
-        let root = std::env::current_dir().map_err(|error| error.to_string())?;
+        let root = std::env::current_dir().map_err(crate::shared::error_message)?;
         Self::new(root)
     }
 
@@ -37,7 +43,7 @@ impl Workspace {
         let clean = clean_relative_path(relative_path)?;
         let path = self.root.join(&clean);
         reject_symlink_components(&self.root, &clean)?;
-        if !path.try_exists().map_err(|error| error.to_string())? {
+        if !path.try_exists().map_err(crate::shared::error_message)? {
             return Err(format!("workspace path does not exist: {relative_path}"));
         }
         Ok(path)
@@ -61,7 +67,7 @@ impl Workspace {
         let diagnostics = self
             .checks
             .lint(&content, &options)
-            .map_err(|error| error.to_string())?;
+            .map_err(crate::shared::error_message)?;
         Ok(FileLint { path, diagnostics })
     }
 
@@ -83,7 +89,7 @@ impl Workspace {
             match read_markdown_file(&path).and_then(|content| {
                 self.checks
                     .lint(&content, &options)
-                    .map_err(|error| error.to_string())
+                    .map_err(crate::shared::error_message)
             }) {
                 Ok(diagnostics) => files.push(FileLint { path, diagnostics }),
                 Err(message) => errors.push(FileError { path, message }),
@@ -100,9 +106,10 @@ impl Workspace {
         let path = self.resolve_existing(relative_path)?;
         let content = read_markdown_file(&path)?;
         let options = self.load_options(config_path)?;
-        let fixed = MarkdownLinter::fix(&content, &options).map_err(|error| error.to_string())?;
+        let fixed =
+            MarkdownLinter::fix(&content, &options).map_err(crate::shared::error_message)?;
         let remaining =
-            MarkdownLinter::lint(&fixed.content, &options).map_err(|error| error.to_string())?;
+            MarkdownLinter::lint(&fixed.content, &options).map_err(crate::shared::error_message)?;
         Ok(FileFixPreview {
             path,
             diff: unified_line_diff(&content, &fixed.content),
@@ -118,7 +125,10 @@ impl Workspace {
         relative_path: &str,
         config_path: Option<&str>,
     ) -> Result<FileFixApply, String> {
-        let preview = self.preview_fix(relative_path, config_path)?;
+        Self::write_preview(self.preview_fix(relative_path, config_path)?)
+    }
+
+    fn write_preview(preview: FileFixPreview) -> Result<FileFixApply, String> {
         if preview.changed {
             std::fs::write(&preview.path, &preview.fixed_content)
                 .map_err(|error| format!("failed to write fixed file: {error}"))?;
@@ -137,7 +147,9 @@ impl Workspace {
             None => self.default_config_path()?,
         };
         let config = match path {
-            Some(path) => MarkdownLintConfig::load_required(&path).map_err(|e| e.to_string())?,
+            Some(path) => {
+                MarkdownLintConfig::load_required(&path).map_err(crate::shared::error_message)?
+            }
             None => MarkdownLintConfig::default(),
         };
         config.validated_lint_options()
@@ -147,46 +159,10 @@ impl Workspace {
         for name in [".markdownlint.json", ".markdownlint.jsonc"] {
             reject_symlink_components(&self.root, Path::new(name))?;
             let path = self.root.join(name);
-            if path.try_exists().map_err(|error| error.to_string())? {
+            if path.try_exists().map_err(crate::shared::error_message)? {
                 return Ok(Some(path));
             }
         }
         Ok(None)
     }
-}
-
-#[derive(Debug)]
-pub(crate) struct FileLint {
-    pub(crate) path: PathBuf,
-    pub(crate) diagnostics: Vec<katana_markdown_linter::LintResult>,
-}
-
-#[derive(Debug)]
-pub(crate) struct DirectoryLint {
-    pub(crate) files: Vec<FileLint>,
-    pub(crate) errors: Vec<FileError>,
-}
-
-#[derive(Debug)]
-pub(crate) struct FileError {
-    pub(crate) path: PathBuf,
-    pub(crate) message: String,
-}
-
-#[derive(Debug)]
-pub(crate) struct FileFixPreview {
-    pub(crate) path: PathBuf,
-    pub(crate) changed: bool,
-    pub(crate) applied_fixes: usize,
-    pub(crate) diff: String,
-    pub(crate) remaining: Vec<katana_markdown_linter::LintResult>,
-    fixed_content: String,
-}
-
-#[derive(Debug)]
-pub(crate) struct FileFixApply {
-    pub(crate) path: PathBuf,
-    pub(crate) changed: bool,
-    pub(crate) applied_fixes: usize,
-    pub(crate) remaining: Vec<katana_markdown_linter::LintResult>,
 }

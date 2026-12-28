@@ -97,4 +97,24 @@ mod tests {
 
         assert!(diagnostics.is_empty());
     }
+
+    #[test]
+    fn adds_blank_before_list_and_detects_continuation() {
+        let rule = BlanksAroundListsRule;
+        let diagnostics = rule.evaluate(Path::new("doc.md"), "paragraph\n\n- item\n");
+        assert!(diagnostics.is_empty());
+        for (text, expected) in [
+            ("\ncontinued\n- next", false),
+            ("continued\n- next", false),
+            ("- first\n- next", true),
+        ] {
+            let ctx = DocumentContext::new(Path::new("doc.md"), text);
+            assert_eq!(
+                previous_line_continues_list_item(&ctx, ctx.lines().len() - 1),
+                expected
+            );
+        }
+        let diagnostics = rule.evaluate(Path::new("doc.md"), "- item\n  continuation\n- next\n");
+        assert!(diagnostics.is_empty());
+    }
 }

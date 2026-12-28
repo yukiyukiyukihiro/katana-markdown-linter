@@ -53,3 +53,15 @@ fn load_catalog(
             .unwrap_or_else(|err| panic!("failed to parse {locale_code} locale catalog: {err}"))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "failed to parse test locale catalog")]
+    fn a_malformed_embedded_locale_identifies_the_source() {
+        static INVALID: OnceLock<LocaleCatalog> = OnceLock::new();
+        load_catalog(&INVALID, "{}", "test");
+    }
+}

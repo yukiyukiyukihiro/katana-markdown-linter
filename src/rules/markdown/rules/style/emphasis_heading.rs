@@ -123,3 +123,15 @@ fn emphasis_heading_text<'a>(
 fn contains_inline_markdown_token(text: &str) -> bool {
     text.contains(['`', '[', ']', '<', '>'])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_tokens_and_punctuation_are_not_heading_candidates() {
+        assert!(emphasis_heading_text("**link [text]**", &[], 0, "!").is_none());
+        assert!(emphasis_heading_text("**   **", &[], 0, "!").is_none());
+        assert!(emphasis_heading_text("**Title!**", &[], 0, "!").is_none());
+    }
+}

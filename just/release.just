@@ -69,6 +69,7 @@ release-test:
 release-target-check: file-length-gate
     scripts/release/verify-version.sh "{{VERSION}}"
     python3 scripts/release/verify-release-target.py --target-version "{{VERSION}}" --repo "{{RELEASE_REPO}}"
+    @if [ "${GITHUB_WORKFLOW:-}" = "Release" ] && [ "${GITHUB_JOB:-}" = "release" ]; then scripts/ci/release-coverage.sh; fi
 
 # Plan non-destructive recovery for an accidental release (BAD_VERSION=vX.Y.Z)
 release-recovery-plan: bad-version-required
@@ -113,7 +114,7 @@ release-publish: release-tag
 release: release-publish
 
 # Create and push a signed annotated tag for VERSION
-release-tag:
+release-tag: coverage-blocking
     scripts/release/verify-version.sh "{{VERSION}}"
     python3 scripts/release/verify-release-target.py --target-version "{{VERSION}}" --repo "{{RELEASE_REPO}}"
     scripts/release/assert-tag-safe.sh "{{TAG}}"

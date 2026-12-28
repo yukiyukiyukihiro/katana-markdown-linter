@@ -47,7 +47,7 @@ fn read_stdin() -> Result<String, String> {
     let mut content = String::new();
     io::stdin()
         .read_to_string(&mut content)
-        .map_err(|err| err.to_string())?;
+        .map_err(crate::output::Output::error_message)?;
     Ok(content)
 }
 
@@ -121,7 +121,8 @@ fn run_stdin_fix(
             "unsafe fixes with --stdin require --yes because stdin is used for content".to_string(),
         );
     }
-    let results = MarkdownLinter::lint(&content, &options).map_err(|err| err.to_string())?;
+    let results =
+        MarkdownLinter::lint(&content, &options).map_err(crate::output::Output::error_message)?;
     let fixed = match apply_fixes_until_stable(
         &content,
         Path::new("<stdin>"),
@@ -167,3 +168,7 @@ fn output_stdin_fix(
     }
     Ok(if fixed.diagnostics.is_empty() { 0 } else { 1 })
 }
+
+#[cfg(test)]
+#[path = "stdin_tests.rs"]
+mod tests;

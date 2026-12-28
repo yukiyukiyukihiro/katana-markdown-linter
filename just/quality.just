@@ -59,13 +59,12 @@ issue-driven-hook-contract-check:
 test:
     cargo test --workspace
 
-# Report uncovered lines without failing the build (requires cargo-llvm-cov)
+# Require every instrumented Rust line and function in both feature configurations
 coverage:
     JOBS={{JOBS}} scripts/ci/coverage.sh
 
-# Fail when uncovered lines exceed scripts/ci/coverage-baseline.txt
-coverage-blocking:
-    COVERAGE_MODE=blocking JOBS={{JOBS}} scripts/ci/coverage.sh
+# Use the same coverage gate in CI and the release preflight
+coverage-blocking: coverage
 
 # Fast impacted verification (local default)
 check: fmt-check lint ast-lint file-length-gate test dogfood issue-driven-hook-contract-check

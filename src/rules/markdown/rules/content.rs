@@ -46,13 +46,12 @@ impl MarkdownRule for FencedCodeLanguageRule {
         let mut diagnostics = Vec::new();
         for block in ctx.code_blocks() {
             let line = &ctx.lines()[block.start_line];
-            let Some(marker) = fence_line_marker(line.text) else {
+            let marker = fence_line_marker(line.text);
+            let Some(marker) =
+                marker.filter(|marker| line.text[marker.info_start..].trim().is_empty())
+            else {
                 continue;
             };
-            let after_fence = &line.text[marker.info_start..];
-            if !after_fence.trim().is_empty() {
-                continue;
-            }
             let column = marker.info_start + 1;
             diagnostics.push(missing_language_diagnostic(
                 ctx,
@@ -169,5 +168,12 @@ mod content_tests {
             .expect("missing language should be fixable");
         assert_eq!(fix.start_column, 4);
         assert_eq!(fix.replacement, "text");
+    }
+
+    #[test]
+    fn ignores_fence_info_after_marker() {
+        let diagnostics =
+            FencedCodeLanguageRule.evaluate(Path::new("doc.md"), "```rust\ncode\n```\n");
+        assert!(diagnostics.is_empty());
     }
 }

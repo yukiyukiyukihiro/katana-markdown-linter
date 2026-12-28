@@ -2,24 +2,29 @@ use crate::rules::markdown::RulePropertyType;
 use std::collections::BTreeMap;
 
 pub(super) fn local_rule_map() -> BTreeMap<&'static str, crate::rules::markdown::OfficialRuleMeta> {
-    let mut map = BTreeMap::new();
-    for rule in crate::rules::markdown::MarkdownLinterOps::user_configurable_rules() {
-        if let Some(meta) = rule.official_meta() {
-            map.insert(meta.code, meta);
-        }
-    }
-    for rule in local_metadata_stubs() {
-        if let Some(meta) = rule.official_meta() {
-            let replace = map
-                .get(meta.code)
-                .map(|current| meta.properties.len() > current.properties.len())
-                .unwrap_or(true);
-            if replace {
-                map.insert(meta.code, meta);
-            }
-        }
+    let mut map = crate::rules::markdown::MarkdownLinterOps::user_configurable_rule_meta_map()
+        .iter()
+        .map(|(&code, meta)| (code, meta.clone()))
+        .collect();
+    for meta in local_metadata_stubs()
+        .into_iter()
+        .filter_map(|rule| rule.official_meta())
+    {
+        merge_metadata(&mut map, meta);
     }
     map
+}
+
+fn merge_metadata(
+    map: &mut BTreeMap<&'static str, crate::rules::markdown::OfficialRuleMeta>,
+    meta: crate::rules::markdown::OfficialRuleMeta,
+) {
+    if map
+        .get(meta.code)
+        .is_none_or(|current| meta.properties.len() > current.properties.len())
+    {
+        map.insert(meta.code, meta);
+    }
 }
 
 fn local_metadata_stubs() -> Vec<Box<dyn crate::rules::markdown::MarkdownRule>> {
@@ -114,4 +119,25 @@ pub(super) fn normalize_default(value: &str) -> String {
 
 pub(super) fn normalize_summary(value: &str) -> String {
     value.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn more_complete_metadata_fills_gaps_without_losing_properties() {
+        let full = crate::rules::markdown::MarkdownLinterOps::user_configurable_rule_meta_map()
+            ["MD013"]
+            .clone();
+        let mut partial = full.clone();
+        partial.properties = &[];
+        let mut map = BTreeMap::new();
+        merge_metadata(&mut map, partial.clone());
+        assert!(map["MD013"].properties.is_empty());
+        merge_metadata(&mut map, full.clone());
+        merge_metadata(&mut map, partial);
+        assert!(!full.properties.is_empty());
+        assert_eq!(map["MD013"].properties.len(), full.properties.len());
+    }
 }

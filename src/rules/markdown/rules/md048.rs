@@ -140,9 +140,6 @@ fn replace_fence_marker(line: &str, expected: FenceKind) -> Option<String> {
         FenceKind::Tilde => b'~',
     };
     let marker_len = trimmed.bytes().take_while(|byte| *byte == source).count();
-    if marker_len < MIN_FENCE_MARKER_LENGTH {
-        return None;
-    }
     let target = match expected {
         FenceKind::Backtick => '`',
         FenceKind::Tilde => '~',

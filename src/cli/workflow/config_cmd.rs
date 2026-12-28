@@ -34,10 +34,7 @@ pub(super) fn render_rule(
                 .iter()
                 .map(|rule| LocalizedRuleMeta::from_rule(rule, locale))
                 .collect::<Vec<_>>();
-            Ok(format!(
-                "{}\n",
-                serde_json::to_string_pretty(&rules).map_err(|err| err.to_string())?
-            ))
+            Ok(format!("{}\n", crate::output::Output::pretty_json(&rules)?))
         }
     }
 }
@@ -67,7 +64,7 @@ fn render_single_rule(
         )),
         OutputFormat::Json => Ok(format!(
             "{}\n",
-            serde_json::to_string_pretty(&output).map_err(|err| err.to_string())?
+            crate::output::Output::pretty_json(&output)?
         )),
     }
 }
@@ -87,14 +84,12 @@ pub(super) fn render_config(command: ConfigCommand, cli: &Cli) -> Result<String,
             OutputFormat::Text => Ok(format!("{}\n", path.display())),
             OutputFormat::Json => Ok(format!(
                 "{}\n",
-                serde_json::to_string_pretty(&serde_json::json!({ "path": path }))
-                    .map_err(|err| err.to_string())?
+                crate::output::Output::pretty_json(&serde_json::json!({ "path": path }))?
             )),
         },
         ConfigCommand::Schema => Ok(format!(
             "{}\n",
-            serde_json::to_string_pretty(&MarkdownLintConfig::schema())
-                .map_err(|err| err.to_string())?
+            crate::output::Output::pretty_json(&MarkdownLintConfig::schema())?
         )),
         ConfigCommand::Get => render_settings(&path, cli.config.is_some()),
     }
@@ -106,8 +101,8 @@ fn render_settings(path: &std::path::Path, explicit: bool) -> Result<String, Str
     } else {
         MarkdownLintConfig::load(path)
     }
-    .map_err(|err| err.to_string())?;
-    let rendered = serde_json::to_string_pretty(&config.raw).map_err(|err| err.to_string())?;
+    .map_err(crate::output::Output::error_message)?;
+    let rendered = crate::output::Output::pretty_json(&config.raw)?;
     Ok(format!("{rendered}\n"))
 }
 
@@ -115,13 +110,15 @@ pub(super) fn prompt_unsafe_confirmation(
     reader: &mut impl BufRead,
     writer: &mut impl Write,
 ) -> Result<bool, String> {
-    write!(writer, "Apply unsafe fixes? [Y/n] ").map_err(|err| err.to_string())?;
-    writer.flush().map_err(|err| err.to_string())?;
+    write!(writer, "Apply unsafe fixes? [Y/n] ").map_err(crate::output::Output::error_message)?;
+    writer
+        .flush()
+        .map_err(crate::output::Output::error_message)?;
 
     let mut answer = String::new();
     match reader
         .read_line(&mut answer)
-        .map_err(|err| err.to_string())?
+        .map_err(crate::output::Output::error_message)?
     {
         0 => Ok(false),
         _ => {
@@ -132,3 +129,7 @@ pub(super) fn prompt_unsafe_confirmation(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "config_cmd_tests.rs"]
+mod tests;

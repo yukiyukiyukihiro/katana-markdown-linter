@@ -75,3 +75,7 @@ fn fix_safety_text(safety: FixSafety) -> &'static str {
         FixSafety::Unsafe => "unsafe",
     }
 }
+
+#[cfg(test)]
+#[path = "diagnostic_tests.rs"]
+mod tests;
