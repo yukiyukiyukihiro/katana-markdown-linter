@@ -53,6 +53,18 @@ class ArmTargetTests(unittest.TestCase):
             self.assertIn("aarch64-apple-darwin", content)
             self.assertNotIn("x86_64-apple-darwin", content)
 
+    def test_formula_checks_use_the_same_archive_directory_as_generation(self):
+        result = subprocess.run(
+            ["just", "--dry-run", "VERSION=v1.2.3", "BINARY_DIST_DIR=target/other-archives",
+             "homebrew-formula-check"],
+            cwd=ROOT, text=True, capture_output=True, check=True,
+        )
+        steps = [line for line in (result.stdout + result.stderr).splitlines()
+                 if "homebrew_formula.py" in line]
+        self.assertEqual(len(steps), 4)
+        for step in steps:
+            self.assertIn('--dist-dir "target/other-archives"', step)
+
     def test_python_and_npm_reject_intel_macos(self):
         sys.path.insert(0, str(ROOT / "wrappers" / "python" / "src"))
         try:

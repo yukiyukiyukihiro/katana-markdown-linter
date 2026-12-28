@@ -30,8 +30,8 @@ homebrew-formula: binary-package
 
 # Validate generated Homebrew formula output
 homebrew-formula-check: homebrew-formula
-    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --formula-name kml --output "{{HOMEBREW_FORMULA}}"
-    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --formula-name "kml@{{VERSION_BARE}}" --output "{{HOMEBREW_VERSIONED_FORMULA}}"
+    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --dist-dir "{{BINARY_DIST_DIR}}" --formula-name kml --output "{{HOMEBREW_FORMULA}}"
+    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --dist-dir "{{BINARY_DIST_DIR}}" --formula-name "kml@{{VERSION_BARE}}" --output "{{HOMEBREW_VERSIONED_FORMULA}}"
 
 # Exercise npm and Python wrapper launchers against local binary archives
 wrapper-smoke: binary-package mcp-binary-package
