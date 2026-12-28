@@ -52,3 +52,27 @@ fn delimiter_aligned_with_header<'a>(ctx: &DocumentContext<'a>, table: &TableBlo
     }
     pipe_positions(line_text(ctx, &table.rows[0])) == pipe_positions(line_text(ctx, &table.rows[1]))
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+    use crate::rules::markdown::rules::md060::options::{ConfiguredStyle, TableStyleOptions};
+    use std::path::Path;
+
+    #[test]
+    fn matching_accepts_empty_and_checks_delimiter_alignment() {
+        let ctx = DocumentContext::new(Path::new("x.md"), "| A | B |\n| --- | --- |\n| C | D |\n");
+        let table = ctx.tables();
+        let options = TableStyleOptions {
+            style: ConfiguredStyle::Any,
+            aligned_delimiter: true,
+        };
+        assert!(!table_matches(&ctx, &options, &table[0]));
+        let mut sparse = table[0].clone();
+        sparse.rows.clear();
+        assert!(rows_have_same_pipe_positions(&ctx, &sparse));
+        assert!(delimiter_aligned_with_header(&ctx, &sparse));
+        let aligned = DocumentContext::new(Path::new("x.md"), "| ABC | DEF |\n| --- | --- |\n");
+        assert!(table_matches(&aligned, &options, &aligned.tables()[0]));
+    }
+}

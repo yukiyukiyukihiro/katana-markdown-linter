@@ -61,7 +61,7 @@ pub(super) fn write_fixture_matrix_files(
     output_dir: &Path,
 ) -> Result<(), String> {
     fs::create_dir_all(output_dir).map_err(|err| format!("{}: {err}", output_dir.display()))?;
-    let json = serde_json::to_string_pretty(matrix).map_err(|err| err.to_string())?;
+    let json = crate::output::Output::pretty_json(matrix)?;
     fs::write(output_dir.join("rule-fixture-matrix.json"), json)
         .map_err(|err| format!("{}: {err}", output_dir.display()))?;
     fs::write(

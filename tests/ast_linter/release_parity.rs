@@ -19,7 +19,10 @@ fn ast_linter_release_local_ci_parity_and_retry_safety() {
 fn require(violations: &mut Vec<String>, paths: &[&str], tokens: &[&str]) {
     let content = paths
         .iter()
-        .map(|path| read_workspace_file(path))
+        .map(|path| match *path {
+            ".github/workflows/release.yml" => release_surface(),
+            _ => read_workspace_file(path),
+        })
         .collect::<Vec<_>>()
         .join("\n");
     for token in tokens {

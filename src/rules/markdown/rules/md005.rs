@@ -148,4 +148,11 @@ mod tests {
 
         assert!(diagnostics.is_empty());
     }
+
+    #[test]
+    fn leaves_large_indent_jump_unfixed() {
+        let diagnostics =
+            ListIndentRule.evaluate(Path::new("doc.md"), "- one\n  - two\n      - deep\n");
+        assert!(diagnostics.is_empty());
+    }
 }

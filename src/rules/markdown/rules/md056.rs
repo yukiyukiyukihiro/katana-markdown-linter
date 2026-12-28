@@ -31,11 +31,9 @@ impl MarkdownRule for TableColumnCountRule {
         let mut diagnostics = Vec::new();
 
         for table in ctx.tables() {
-            let Some(header) = table.rows.first() else {
-                continue;
-            };
-            let expected_columns = header.cells.len();
-            for row in &table.rows {
+            let mut rows = table.rows.iter();
+            let expected_columns = rows.next().map_or(0, |header| header.cells.len());
+            for row in rows {
                 if row.cells.len() == expected_columns {
                     continue;
                 }

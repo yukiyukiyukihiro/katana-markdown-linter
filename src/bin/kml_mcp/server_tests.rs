@@ -10,7 +10,7 @@ use tempfile::TempDir;
 
 #[test]
 fn tool_list_includes_workspace_tools_without_directory_apply() {
-    let server = KmlMcpServer::new();
+    let server = KmlMcpServer::default();
     let tool_names = server
         .tool_router
         .list_all()

@@ -1,0 +1,106 @@
+name: release-quality
+description: KML release quality
+runs:
+  using: composite
+  steps:
+      - name: Format check
+        shell: bash
+        run: just fmt-check
+
+      - name: Schema consistency check
+        shell: bash
+        run: just schema-check
+
+      - name: Test
+        shell: bash
+        run: cargo test --all-features --locked
+
+      - name: Examples
+        shell: bash
+        run: just examples
+
+      - name: MCP build
+        shell: bash
+        run: just mcp-build
+
+      - name: MCP stdio smoke
+        shell: bash
+        run: just mcp-stdio-smoke
+
+      - name: MCP remote build
+        shell: bash
+        run: just mcp-remote-build
+
+      - name: MCP remote smoke
+        shell: bash
+        run: just mcp-remote-smoke
+
+      - name: MCPB smoke
+        shell: bash
+        run: just VERSION="${{ env.KML_TAG }}" mcpb-smoke
+
+      - name: MCP Registry metadata
+        shell: bash
+        run: just VERSION="${{ env.KML_TAG }}" server-json-validate
+
+      - name: Action smoke
+        shell: bash
+        run: just action-smoke
+
+      - name: npm package check
+        shell: bash
+        run: just npm-package-check
+
+      - name: npm publish target check
+        if: >
+          (
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.merged == true &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'release/v')
+          ) || (
+            github.event_name == 'workflow_dispatch' &&
+            github.event.inputs.publish_npm_wrapper == 'true'
+          )
+        shell: bash
+        run: just npm-publish-target-check
+
+      - name: PyPI package check
+        shell: bash
+        run: just pypi-package-check
+
+      - name: Dogfood
+        shell: bash
+        run: just dogfood
+
+      - name: Public confidence
+        shell: bash
+        run: just public-confidence
+
+      - name: Document answer fix
+        shell: bash
+        run: just document-answer-fix
+
+      - name: Clone upstream markdownlint
+        shell: bash
+        run: git clone --depth 1 https://github.com/DavidAnson/markdownlint.git "${RUNNER_TEMP}/markdownlint"
+
+      - name: Upstream drift check
+        env:
+          KML_UPSTREAM_MARKDOWNLINT_DOC_DIR: ${{ runner.temp }}/markdownlint/doc
+        shell: bash
+        run: just upstream-drift
+
+      - name: Clippy
+        shell: bash
+        run: just lint
+
+      - name: Publish dry-run
+        shell: bash
+        run: cargo publish --dry-run --locked --allow-dirty
+
+      - name: Install smoke test
+        shell: bash
+        run: |
+          cargo install --path . --locked --force --root "${RUNNER_TEMP}/kml-install-check" --bin kml
+          "${RUNNER_TEMP}/kml-install-check/bin/kml" init-config --config "${RUNNER_TEMP}/kml-install-check/.markdownlint.json"

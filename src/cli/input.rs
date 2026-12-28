@@ -4,30 +4,19 @@ use ignore::{WalkBuilder, WalkState};
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-
 mod filter;
 use filter::filter_paths;
-
+pub(crate) use filter::InputExpandError;
 const MAX_DIRECTORY_WALK_THREADS: usize = 4;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum InputExpandError {
-    Filesystem(String),
-    Glob(String),
-}
-
-impl From<String> for InputExpandError {
-    fn from(value: String) -> Self {
-        Self::Filesystem(value)
-    }
-}
 
 pub(super) fn expand_inputs(cli: &Cli) -> Result<Vec<PathBuf>, InputExpandError> {
     let inputs = &cli.inputs;
     if inputs.is_empty() {
         return filter_paths(
             markdown_files_in_dir(
-                &env::current_dir().map_err(|err| InputExpandError::Filesystem(err.to_string()))?,
+                &env::current_dir()
+                    .map_err(crate::output::Output::error_message)
+                    .map_err(InputExpandError::Filesystem)?,
                 cli.respect_gitignore,
                 cli.include_reserved,
             )
@@ -77,8 +66,8 @@ fn collect_input_path(paths: &mut Vec<PathBuf>, input: &str) -> Result<(), Input
 }
 
 fn collect_glob_paths(paths: &mut Vec<PathBuf>, input: &str) -> Result<(), InputExpandError> {
-    for entry in glob(input).map_err(|err| InputExpandError::Glob(err.to_string()))? {
-        let path = entry.map_err(|err| InputExpandError::Glob(err.to_string()))?;
+    for entry in glob(input).map_err(InputExpandError::glob)? {
+        let path = entry.map_err(InputExpandError::glob)?;
         paths.push(path);
     }
     Ok(())
@@ -194,6 +183,8 @@ fn is_reserved_directory_name(name: &str) -> bool {
             | "out"
     )
 }
-
+#[cfg(test)]
+#[path = "input_coverage.rs"]
+mod coverage_tests;
 #[cfg(test)]
 mod tests;

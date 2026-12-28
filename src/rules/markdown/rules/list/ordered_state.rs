@@ -166,3 +166,7 @@ fn is_thematic_break(trimmed: &str) -> bool {
     }
     count >= THEMATIC_BREAK_MIN_MARKERS
 }
+
+#[cfg(test)]
+#[path = "ordered_state_tests.rs"]
+mod tests;

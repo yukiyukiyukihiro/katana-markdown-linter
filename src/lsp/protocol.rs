@@ -18,10 +18,12 @@ impl LspProtocol {
     }
 
     pub(crate) fn write_message(writer: &mut impl Write, message: &Value) -> Result<(), String> {
-        let payload = serde_json::to_vec(message).map_err(|err| err.to_string())?;
+        let payload = message.to_string();
         write!(writer, "Content-Length: {}\r\n\r\n", payload.len())
             .map_err(|err| err.to_string())?;
-        writer.write_all(&payload).map_err(|err| err.to_string())?;
+        writer
+            .write_all(payload.as_bytes())
+            .map_err(|err| err.to_string())?;
         writer.flush().map_err(|err| err.to_string())
     }
 

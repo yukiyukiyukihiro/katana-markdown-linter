@@ -50,3 +50,16 @@ fn formatter_reduces_trailing_blank_lines_to_single_final_newline() {
 
     assert_eq!(formatted.content, "Text\n");
 }
+
+#[test]
+fn selection_reaching_eof_accepts_a_final_newline_insertion() {
+    let options = MarkdownFormatter::layout_lint_options();
+    let source = "first\nlast";
+    let scope = FormatScope {
+        prefix_len: 6,
+        suffix_len: 0,
+    };
+    let edits = scope.check(source, &options).unwrap();
+    assert_eq!(edits.len(), 1);
+    assert_eq!(edits[0].rule_id, "MD047");
+}

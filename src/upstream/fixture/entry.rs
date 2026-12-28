@@ -112,3 +112,15 @@ fn normalize_config_literal(value: &str, value_type: &str) -> String {
         _ => format!("\"{}\"", value.replace('"', "\\\"")),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quoted_defaults_preserve_their_json_escaping() {
+        let value = r#""a\"b""#;
+        assert_eq!(normalize_config_literal(value, "string"), value);
+        assert_eq!(normalize_config_literal("a\"b", "string"), value);
+    }
+}

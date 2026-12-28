@@ -132,3 +132,30 @@ pub(in crate::rules::markdown) fn touches_inline_code(
         end: line_start + span.end,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::markdown::ParsedEmphasisSpan;
+
+    #[test]
+    fn stale_or_too_short_strong_spans_cannot_be_rewritten() {
+        for text in ["**", "plain"] {
+            let ctx = DocumentContext::new(std::path::Path::new("doc.md"), text);
+            let span = ParsedEmphasisSpan {
+                range: SourceRange {
+                    start: 0,
+                    end: text.len(),
+                },
+                kind: InlineEmphasisKind::Strong,
+                semantic_scope: 0,
+                block_scope: None,
+            };
+            assert!(parsed_span(&ctx.lines()[0], &span).is_none());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "emphasis_boundary_tests.rs"]
+mod boundary_tests;

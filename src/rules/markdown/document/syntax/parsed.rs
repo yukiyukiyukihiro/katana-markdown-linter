@@ -170,3 +170,28 @@ fn line_at(lines: &[LineInfo<'_>], offset: usize) -> usize {
         .partition_point(|line| line.content_range.start <= offset)
         .saturating_sub(1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collapsed_links_include_trailing_brackets_exactly_once() {
+        let text = "[a][][]";
+        let mut syntax = ParsedSyntax::default();
+        for end in [3, 5] {
+            syntax.record_link(SourceRange { start: 0, end }, LinkType::Collapsed, text);
+        }
+        syntax.record_link(
+            SourceRange { start: 0, end: 3 },
+            LinkType::ShortcutUnknown,
+            text,
+        );
+        assert_eq!(syntax.links.len(), 2);
+        assert!(syntax.links.iter().all(|link| link.range.end == 5));
+    }
+}
+
+#[cfg(test)]
+#[path = "parsed_boundary_tests.rs"]
+mod boundary_tests;

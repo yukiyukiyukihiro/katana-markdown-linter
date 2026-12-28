@@ -88,3 +88,35 @@ fn parallel_inserts_share_one_entry() {
     assert_eq!(state.entries.len(), 1);
     assert_eq!(state.bytes, 1);
 }
+
+#[test]
+fn oversized_text_bypasses_cache_but_still_validates_options() {
+    let cache = LintSession::default();
+    let mut opts = LintOptions::default();
+    let rule = opts.rules.entry("MD060".into()).or_default();
+    rule.enabled = true;
+    rule.properties.insert("style".into(), "invalid".into());
+    let oversized = "a".repeat(MAX_BYTES + 1);
+    let error = cache.lint(&oversized, &opts).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        MarkdownLinter::lint(&oversized, &opts)
+            .unwrap_err()
+            .to_string()
+    );
+    assert!(cache.state.lock().unwrap().entries.is_empty());
+}
+
+#[test]
+fn closing_a_document_preserves_the_other_documents_and_their_byte_budget() {
+    let session = LintSession::default();
+    let options = LintOptions::default();
+    for path in ["one.md", "two.md"] {
+        session.check(Path::new(path), "#Same\n", &options).unwrap();
+    }
+    session.forget(Path::new("one.md"));
+    let state = session.state.lock().unwrap();
+    assert_eq!(state.entries.len(), 1);
+    assert_eq!(state.entries[0].scope, Path::new("two.md"));
+    assert_eq!(state.bytes, state.entries[0].weight);
+}

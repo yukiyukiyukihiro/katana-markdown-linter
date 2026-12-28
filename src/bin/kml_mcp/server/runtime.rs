@@ -18,7 +18,7 @@ impl KmlMcpRuntime {
 
 fn parse_workspace_root() -> Result<PathBuf, String> {
     let mut args = std::env::args().skip(1);
-    let mut root = std::env::current_dir().map_err(|error| error.to_string())?;
+    let mut root = std::env::current_dir().map_err(crate::shared::error_message)?;
     while let Some(arg) = args.next() {
         if arg == "--workspace-root" {
             let value = args

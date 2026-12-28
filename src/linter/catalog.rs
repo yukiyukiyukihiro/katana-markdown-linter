@@ -51,32 +51,9 @@ impl RuleCatalogService {
     }
 
     pub fn missing_rules() -> Vec<RuleMeta> {
-        let configurable_meta =
-            crate::rules::markdown::MarkdownLinterOps::user_configurable_rule_meta_map();
-
-        catalog::RuleCatalog::build()
-            .missing_check_rules()
-            .into_iter()
-            .map(|entry| {
-                let aliases = configurable_meta
-                    .get(entry.id.as_str())
-                    .map(|meta| {
-                        meta.aliases
-                            .iter()
-                            .map(|alias| alias.to_string())
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default();
-                RuleMeta {
-                    id: entry.id.clone(),
-                    name: entry.name.clone(),
-                    description: entry.description.clone(),
-                    docs_url: entry.docs_url.clone(),
-                    fixable: entry.fixable,
-                    aliases,
-                }
-            })
-            .collect()
+        let mut catalog = catalog::RuleCatalog::build();
+        catalog.active.retain(|rule| !rule.implemented_check);
+        catalog.to_rule_meta()
     }
 
     pub fn rule_catalog() -> catalog::RuleCatalog {

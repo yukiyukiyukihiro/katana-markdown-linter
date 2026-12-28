@@ -45,13 +45,12 @@ impl MarkdownLinter {
             .collect::<Vec<LintResult>>())
         };
         let results = evaluate(content)?;
-        let engine = FixEngine::run(content, results, DEFAULT_MAX_FIX_PASSES, false, |current| {
-            evaluate(current)
-        })?;
-        Ok(FixResult {
-            content: engine.content,
-            applied_fixes: engine.applied_fixes,
-            details: engine.details,
+        FixEngine::run(content, results, DEFAULT_MAX_FIX_PASSES, false, evaluate).map(|engine| {
+            FixResult {
+                content: engine.content,
+                applied_fixes: engine.applied_fixes,
+                details: engine.details,
+            }
         })
     }
 

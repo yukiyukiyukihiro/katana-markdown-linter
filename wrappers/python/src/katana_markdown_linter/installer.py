@@ -111,7 +111,6 @@ class KmlInstaller:
         targets = {
             "Darwin/arm64": "aarch64-apple-darwin",
             "Darwin/aarch64": "aarch64-apple-darwin",
-            "Darwin/x86_64": "x86_64-apple-darwin",
             "Linux/x86_64": "x86_64-unknown-linux-gnu",
             "Linux/amd64": "x86_64-unknown-linux-gnu",
             "Windows/amd64": "x86_64-pc-windows-msvc",

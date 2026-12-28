@@ -94,3 +94,45 @@ fn first_problem_range(ctx: &DocumentContext<'_>) -> DiagnosticRange {
         }
     }
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn matches_required_heading_wildcards_and_case_modes() {
+        assert!(heading_pattern_matches(&[], &[]));
+        assert!(heading_pattern_matches(
+            &["# a".into()],
+            &["*".into(), "# a".into()]
+        ));
+        assert!(heading_pattern_matches(&["# a".into()], &["+".into()]));
+        assert!(heading_pattern_matches(&["# a".into()], &["?".into()]));
+        assert!(!heading_pattern_matches(&[], &["+".into()]));
+        assert!(normalize_headings(&["Title".into()], false) == ["title"]);
+        assert_eq!(normalize_headings(&["Title".into()], true), ["Title"]);
+        assert!(heading_pattern_matches(
+            &["# a".into(), "## b".into()],
+            &["+".into(), "## b".into()]
+        ));
+        assert!(heading_pattern_matches(
+            &["# other".into(), "# a".into()],
+            &["*".into(), "# a".into()]
+        ));
+        assert!(heading_pattern_matches(
+            &["# other".into(), "# another".into(), "## b".into()],
+            &["+".into(), "## b".into()]
+        ));
+    }
+
+    #[test]
+    fn reports_first_heading_or_last_line_for_problem_range() {
+        let ctx = DocumentContext::new(Path::new("x.md"), "text");
+        let range = first_problem_range(&ctx);
+        assert_eq!((range.start_line, range.end_line), (1, 1));
+        let headed = DocumentContext::new(Path::new("x.md"), "# Heading\n");
+        let range = first_problem_range(&headed);
+        assert_eq!((range.start_line, range.start_column), (1, 1));
+    }
+}

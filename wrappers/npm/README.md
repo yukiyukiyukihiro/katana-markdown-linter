@@ -68,7 +68,6 @@ The npm launcher uses the same binary archives as the GitHub Release channel.
 It currently supports:
 
 - macOS arm64: `aarch64-apple-darwin`
-- macOS x64: `x86_64-apple-darwin`
 - Linux x64: `x86_64-unknown-linux-gnu`
 - Windows x64: `x86_64-pc-windows-msvc`
 

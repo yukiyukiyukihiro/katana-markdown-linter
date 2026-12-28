@@ -1,0 +1,20 @@
+name: release-homebrew
+description: KML release homebrew
+runs:
+  using: composite
+  steps:
+      - name: Update Homebrew tap
+        if: >
+          (
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.merged == true &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'release/v')
+          ) ||
+          github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          python3 scripts/release/update_homebrew_tap.py \
+            --version "${{ env.KML_TAG }}" \
+            --current-formula target/homebrew/kml.rb \
+            --versioned-formula "target/homebrew/kml@${{ env.KML_BARE }}.rb"

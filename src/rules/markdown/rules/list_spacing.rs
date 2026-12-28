@@ -142,39 +142,5 @@ fn is_multiline(ctx: &DocumentContext<'_>, index: usize) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::RuleConfig;
-    use std::path::Path;
-
-    #[test]
-    fn reports_extra_space_after_list_marker() {
-        let rule = ListMarkerSpaceRule;
-        let content = "-  item\n1.  item";
-        let diagnostics = rule.evaluate(Path::new("doc.md"), content);
-        assert_eq!(diagnostics.len(), 2);
-        assert!(diagnostics
-            .iter()
-            .all(|diagnostic| diagnostic.fix_info.is_some()));
-    }
-
-    #[test]
-    fn fixes_to_configured_single_line_spacing() {
-        let rule = ListMarkerSpaceRule;
-        let config = RuleConfig {
-            enabled: true,
-            properties: [("ul_single".to_string(), "2".to_string())].into(),
-        };
-        let diagnostics = rule.evaluate_configured(Path::new("doc.md"), "- item", Some(&config));
-
-        assert_eq!(diagnostics.len(), 1);
-        assert_eq!(
-            diagnostics[0]
-                .fix_info
-                .as_ref()
-                .expect("configured spacing should be fixable")
-                .replacement,
-            "  "
-        );
-    }
-}
+#[path = "list_spacing_tests.rs"]
+mod tests;

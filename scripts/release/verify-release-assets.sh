@@ -46,7 +46,6 @@ verify_executable_assets() {
   local target archive
   for target in \
     x86_64-unknown-linux-gnu \
-    x86_64-apple-darwin \
     aarch64-apple-darwin \
     x86_64-pc-windows-msvc; do
     archive="$(release_asset_archive_name "${executable}" "${target}")"

@@ -8,6 +8,7 @@ pub mod formatter;
 pub mod i18n;
 pub mod linter;
 pub mod lsp;
+mod output;
 pub mod parser;
 pub mod rules;
 pub mod types;

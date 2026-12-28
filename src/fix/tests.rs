@@ -140,3 +140,46 @@ fn no_op_fix_is_not_counted_as_applied() {
 mod positions;
 
 mod insertions;
+
+#[test]
+fn conflicting_candidates_have_stable_order_and_reject_zero_coordinates() {
+    let range = Range {
+        start_line: 1,
+        start_column: 1,
+        end_line: 1,
+        end_column: 2,
+    };
+    let a = result("MD018", range.clone(), "a");
+    let b = result("MD018", range.clone(), "b");
+    let invalid = result(
+        "MD018",
+        Range {
+            start_line: 0,
+            ..range
+        },
+        "ignored",
+    );
+    for candidates in [[a.clone(), b.clone(), invalid.clone()], [b, a, invalid]] {
+        let fixed = FixApplicator::apply(&candidates, "z", false);
+        assert_eq!(fixed.content, "a");
+        assert_eq!(fixed.applied_fixes, 1);
+    }
+}
+
+#[test]
+fn reaching_the_pass_budget_with_no_remaining_edits_is_successful() {
+    let range = Range {
+        start_line: 1,
+        start_column: 2,
+        end_line: 1,
+        end_column: 2,
+    };
+    let initial = vec![result("MD018", range, " ")];
+    let complete = FixEngine::run("#Title\n", initial, 1, false, |text| {
+        crate::MarkdownLinter::lint(text, &crate::LintOptions::default())
+    })
+    .unwrap();
+    assert_eq!(complete.content, "# Title\n");
+    assert_eq!(complete.applied_fixes, 1);
+    assert!(complete.diagnostics.is_empty());
+}

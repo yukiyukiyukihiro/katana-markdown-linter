@@ -58,3 +58,7 @@ fn autolink<'a>(
         },
     }
 }
+
+#[cfg(test)]
+#[path = "autolink_boundary_tests.rs"]
+mod boundary_tests;

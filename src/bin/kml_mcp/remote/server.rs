@@ -45,8 +45,8 @@ impl KmlMcpRemoteServer {
         Parameters(request): Parameters<CheckTextRequest>,
     ) -> Result<Json<CheckTextResponse>, String> {
         let options = katana_markdown_linter::LintOptions::default();
-        let diagnostics =
-            MarkdownLinter::lint(&request.content, &options).map_err(|err| err.to_string())?;
+        let diagnostics = MarkdownLinter::lint(&request.content, &options)
+            .map_err(crate::shared::error_message)?;
         Ok(Json(CheckTextResponse::from_results(
             diagnostics,
             request_locale(request.locale.as_deref()),
@@ -63,10 +63,10 @@ impl KmlMcpRemoteServer {
     ) -> Result<Json<FixTextResponse>, String> {
         let options = katana_markdown_linter::LintOptions::default();
         let locale = request_locale(request.locale.as_deref());
-        let fix_result =
-            MarkdownLinter::fix(&request.content, &options).map_err(|err| err.to_string())?;
-        let remaining =
-            MarkdownLinter::lint(&fix_result.content, &options).map_err(|err| err.to_string())?;
+        let fix_result = MarkdownLinter::fix(&request.content, &options)
+            .map_err(crate::shared::error_message)?;
+        let remaining = MarkdownLinter::lint(&fix_result.content, &options)
+            .map_err(crate::shared::error_message)?;
         Ok(Json(FixTextResponse {
             content: fix_result.content,
             applied_fixes: fix_result.applied_fixes,

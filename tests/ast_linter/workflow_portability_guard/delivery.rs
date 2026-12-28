@@ -4,11 +4,11 @@ impl WorkflowPortabilityGuard {
         for required in [
             "HOMEBREW_KATANA_GIT_TOKEN: ${{ secrets.HOMEBREW_KATANA_GIT_TOKEN }}",
             "scripts/release/update_homebrew_tap.py",
-            "target/homebrew/kml@${{ steps.version.outputs.version_bare }}.rb",
+            "target/homebrew/kml@${{ env.KML_BARE }}.rb",
         ] {
             require_contains(
                 violations,
-                ".github/workflows/release.yml",
+                "release action surface",
                 &self.release,
                 required,
             );
@@ -73,7 +73,7 @@ impl WorkflowPortabilityGuard {
         for forbidden in ["actions/upload-artifact@v4", "actions/download-artifact@v4"] {
             require_absent(
                 violations,
-                ".github/workflows/release.yml",
+                "release action surface",
                 &self.release,
                 forbidden,
             );
@@ -84,7 +84,7 @@ impl WorkflowPortabilityGuard {
         ] {
             require_contains(
                 violations,
-                ".github/workflows/release.yml",
+                "release action surface",
                 &self.release,
                 required,
             );

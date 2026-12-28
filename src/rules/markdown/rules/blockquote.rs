@@ -162,4 +162,26 @@ mod tests {
 
         assert!(diagnostics[0].fix_info.is_none());
     }
+
+    #[test]
+    fn alert_detection_requires_marker_on_both_sides() {
+        let rule = NoBlanksBlockquoteRule;
+        assert_eq!(
+            rule.evaluate(Path::new("doc.md"), "> [!NOTE]\n\n> text\n")
+                .len(),
+            1
+        );
+        assert!(rule
+            .evaluate(Path::new("doc.md"), "> [!NOTE]\n\n> [!TIP]\n")
+            .is_empty());
+    }
+
+    #[test]
+    fn alert_helpers_handle_missing_neighbors_and_non_alert_lines() {
+        let at_start = DocumentContext::new(Path::new("doc.md"), "\n> text\n");
+        assert!(!is_between_gfm_alert_blocks(&at_start, 0));
+        let at_end = DocumentContext::new(Path::new("doc.md"), "> text\n\n");
+        assert!(!is_between_gfm_alert_blocks(&at_end, 1));
+        assert!(!is_gfm_alert_marker("plain text"));
+    }
 }

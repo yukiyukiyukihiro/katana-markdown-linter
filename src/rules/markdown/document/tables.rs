@@ -78,9 +78,6 @@ fn parse_table_row<'a>(
     let safe_to_fix = !trimmed.contains("\\|") && !trimmed.contains('`');
     let (inner, inner_start) = table_inner(line, trimmed, leading_pipe, trailing_pipe);
     let cells = parse_table_cells(inner, inner_start);
-    if cells.is_empty() {
-        return None;
-    }
     let delimiter = is_separator && cells.iter().all(|cell| is_delimiter_cell(cell.text));
     Some(TableRow {
         line: line_index,
@@ -142,3 +139,24 @@ fn is_delimiter_cell(cell: &str) -> bool {
     let core = core.strip_suffix(':').unwrap_or(core);
     core.len() >= MIN_DELIMITER_CELL_WIDTH && core.bytes().all(|byte| byte == b'-')
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn single_line_and_interrupted_tables_do_not_produce_a_rewrite_target() {
+        for text in ["| a |", "| a |\n\n| --- |"] {
+            let ctx = DocumentContext::new(std::path::Path::new("doc.md"), text);
+            let range = SourceRange {
+                start: 0,
+                end: text.len(),
+            };
+            assert!(table_from_source(&ctx, range).is_none());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tables_boundary_tests.rs"]
+mod boundary_tests;

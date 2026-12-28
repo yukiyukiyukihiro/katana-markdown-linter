@@ -27,7 +27,7 @@ ast-lint:
     cargo test -j {{JOBS}} --test ast_linter -- --nocapture
 
 file-length-gate:
-    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py scripts/test_mcp_identity.py scripts/test_editor_registries.py scripts/test_editor_publication.py scripts/test_editor_workflow.py
+    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py scripts/test_mcp_identity.py scripts/test_editor_registries.py scripts/test_editor_publication.py scripts/test_editor_workflow.py scripts/test_arm_targets.py scripts/test_mac_assets.py scripts/test_mac_checks.py scripts/test_mac_receipt.py
     {{RTK_CMD}}python3 scripts/ci/file-length-gate.py --all
     {{RTK_CMD}}python3 scripts/ci/file-length-gate.py --workflows
 
@@ -59,13 +59,12 @@ issue-driven-hook-contract-check:
 test:
     cargo test --workspace
 
-# Report uncovered lines without failing the build (requires cargo-llvm-cov)
+# Require every instrumented Rust line and function in both feature configurations
 coverage:
     JOBS={{JOBS}} scripts/ci/coverage.sh
 
-# Fail when uncovered lines exceed scripts/ci/coverage-baseline.txt
-coverage-blocking:
-    COVERAGE_MODE=blocking JOBS={{JOBS}} scripts/ci/coverage.sh
+# Use the same coverage gate in CI and the release preflight
+coverage-blocking: coverage
 
 # Fast impacted verification (local default)
 check: fmt-check lint ast-lint file-length-gate test dogfood issue-driven-hook-contract-check
@@ -78,3 +77,11 @@ examples:
 # Capture internal code quality evidence for src, tests, and build.rs
 internal-quality-check:
     python3 scripts/ci/internal-quality.py --report target/internal-quality-report.json --src src --extra-paths tests build.rs
+
+# Run the complete Apple Silicon suite and package the three executables on a clean Draft head
+macos-evidence pr:
+    python3 -B scripts/ci/mac_evidence.py collect "{{pr}}"
+
+# Submit the checked receipt and stage arm64 assets for versioned release branches
+macos-submit receipt:
+    python3 -B scripts/ci/mac_evidence.py submit "{{receipt}}"

@@ -18,13 +18,12 @@ fn workers(files: usize, available: usize) -> usize {
 }
 
 pub(super) fn run(report: &mut CliReport, files: &[PathBuf], session: &mut ConfigSession) -> bool {
-    if files.len() < FILES_PER_WORKER * 2 {
-        return false;
-    }
-    let count = workers(
-        files.len(),
-        thread::available_parallelism().map_or(1, usize::from),
-    );
+    let available = if files.len() >= FILES_PER_WORKER * 2 {
+        thread::available_parallelism().map_or(1, usize::from)
+    } else {
+        1
+    };
+    let count = workers(files.len(), available);
     if count == 1 {
         return false;
     }
@@ -56,17 +55,27 @@ fn run_chunks(report: &mut CliReport, jobs: &[Job<'_>], count: usize) {
             record(report, result);
         }
         for (chunk, handle) in handles {
-            let results = match handle {
-                Ok(worker) => worker
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
-                Err(_) => check_chunk(chunk, cache),
-            };
+            let results = finish_chunk(chunk, handle, cache);
             for result in results {
                 record(report, result);
             }
         }
     });
+}
+
+type ChunkResults = Vec<Result<FileReport, CliError>>;
+
+fn finish_chunk(
+    chunk: &[Job<'_>],
+    handle: std::io::Result<thread::ScopedJoinHandle<'_, ChunkResults>>,
+    cache: &crate::LintSession,
+) -> ChunkResults {
+    match handle {
+        Ok(worker) => worker
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+        Err(_) => check_chunk(chunk, cache),
+    }
 }
 
 fn check_chunk(jobs: &[Job<'_>], cache: &crate::LintSession) -> Vec<Result<FileReport, CliError>> {
@@ -78,6 +87,31 @@ fn check_chunk(jobs: &[Job<'_>], cache: &crate::LintSession) -> Vec<Result<FileR
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thread_capacity_error_falls_back_to_synchronous_checks() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let job = Job {
+            path: file.path(),
+            config: ConfigSession::new(None).load_for_path(file.path()),
+        };
+        let busy = std::io::Error::from(std::io::ErrorKind::WouldBlock);
+        let mut results = finish_chunk(&[job], Err(busy), &crate::LintSession::default());
+        assert_eq!(results.len(), 1);
+        assert_eq!(
+            results.pop().unwrap().unwrap().path,
+            file.path().display().to_string()
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "worker panic")]
+    fn worker_panics_are_propagated_to_the_caller() {
+        thread::scope(|scope| {
+            let handle = scope.spawn(|| panic!("worker panic"));
+            finish_chunk(&[], Ok(handle), &crate::LintSession::default());
+        });
+    }
 
     #[test]
     fn worker_count_is_bounded_by_work_and_available_cores() {

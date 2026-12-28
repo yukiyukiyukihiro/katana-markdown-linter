@@ -12,8 +12,8 @@
 | `just public-confidence` | Run check/fix/fmt convergence evidence on the curated public confidence corpus | Yes |
 | `just external-katana-dogfood` | Run optional KatanA docs/assets Markdown confidence dogfood with `KATANA_CHECKOUT` | No |
 | `just check` | Run `fmt-check`, `lint`, `ast-lint`, `test`, and `dogfood` | Yes |
-| `just coverage` | Report uncovered lines against the current test suite | No |
-| `just coverage-blocking` | Fail when uncovered lines exceed `scripts/ci/coverage-baseline.txt` | Yes |
+| `just coverage` | Require 100% Rust line and function coverage in both feature configurations | Yes |
+| `just coverage-blocking` | Run the same mandatory coverage check before release | Yes |
 | `just upstream-drift` | Compare local rule catalog with upstream markdownlint docs | Yes when upstream docs are provided |
 | `just upstream-golden` | Compare selected `kml` diagnostics and fixes with the locked upstream oracle baseline | Yes when golden compatibility is in scope |
 | `just upstream-golden-live` | Run the live upstream markdownlint oracle against the golden corpus | No, manual update check |
@@ -107,11 +107,12 @@ metadata are tested before publication.
 
 ## CI Required Checks
 
-Branch protection for `main` currently requires:
+Branch protection for `master` requires all four checks.
 
-- `Test and Build (macos-latest)` -> `.github/workflows/test-and-build.yml`, `cargo check --workspace --locked`, `just fmt-check`, `just lint`, `just ast-lint`, `cargo test --workspace --locked`, `just dogfood`, and `just public-confidence`
-- `Test and Build (ubuntu-latest)` -> `.github/workflows/test-and-build.yml`, same checks plus `just action-smoke`, `just mcp-stdio-smoke`, `just mcp-remote-smoke`, and non-blocking `just coverage`
+- `Test and Build (macos-latest)` retains its required status name. Ubuntu verifies the owner's [Apple Silicon results](release-runbook.md#apple-silicon-evidence) for the exact signed PR head, base and checked-out tree. Run `just macos-evidence PR_NUMBER` locally and submit its receipt before marking the Draft ready.
+- `Test and Build (ubuntu-latest)` -> `.github/workflows/test-and-build.yml`, same checks plus `just action-smoke`, `just mcp-stdio-smoke`, `just mcp-remote-smoke`, and `just coverage`
 - `Test and Build (windows-latest)` -> `.github/workflows/test-and-build.yml`, `cargo check --workspace --locked`, `cargo fmt --all -- --check`, and `cargo test --workspace --locked`
+- `preflight` runs `.github/workflows/release-preflight.yml` and requires `just coverage-blocking` for code changes.
 
 If required check names or workflow job names change, update branch protection in the same change. Otherwise the repository can either block valid merges or allow merges without the intended gate.
 
@@ -122,13 +123,13 @@ hand-written `actions/cache` policy for the normal CI path.
 
 ## PR And Direct Push
 
-Normal development should merge through pull requests so required checks run before `main` changes. Direct pushes to `main` are blocked for non-admins. Admin bypasses may still push, but GitHub reports bypassed rules for PR and required-check requirements; treat that as an exception path only.
+Merge changes through pull requests so the required checks run before `master` changes. Direct pushes to `master` are blocked for non-admins.
 
-## Coverage Modes
+## Rust line and function coverage
 
-`just coverage` is report mode. It prints uncovered lines and exits successfully so developers can inspect gaps without blocking routine work.
+Both `just coverage` and `just coverage-blocking` run the workspace tests with default features and then with all features. Each run starts with clean profiles and includes integration tests. A single uncovered instrumented line or function fails the check, even if the percentage rounds to 100%. The report includes the CLI and, with all features, both MCP binaries.
 
-`just coverage-blocking` is regression mode. It compares uncovered lines to `scripts/ci/coverage-baseline.txt` and fails only when the count increases. Lower the baseline in the same commit when coverage improves.
+Line coverage records which lines executed. Verify behavior separately with assertions, fixture comparisons and dogfood tests.
 
 ## Release Readiness
 
@@ -139,7 +140,7 @@ just VERSION=vX.Y.Z release-check
 ~~~
 
 The local release check runs formatting, Clippy, AST lint, tests, dogfood,
-public confidence, coverage regression, example builds, optional MCP build,
+public confidence, 100% Rust line and function coverage, example builds, optional MCP build,
 MCP stdio smoke, MCP remote smoke, MCPB smoke, Registry metadata validation,
 action smoke, binary smoke, Homebrew formula validation, wrapper smoke, wrapper
 package validation, wrapper publish gating, version verification, dry-run
@@ -178,7 +179,7 @@ Cases without options remain local regression tests for historical behavior.
 
 - `just lint` fails: fix the Clippy warning or adjust the code so the warning is unnecessary.
 - `just ast-lint` fails: read the named invariant and update the fixture, workflow, public API, or traversal implementation intentionally.
-- `just coverage-blocking` fails: add tests for the new uncovered paths, or update the baseline only when the uncovered increase is intentional and documented in review.
+- If coverage fails, reproduce the missed paths and add assertions for their observable behavior. Rerun both feature configurations.
 - `just dogfood` fails: fix the Markdown change, or run `just dogfood-refresh-baseline` only when the diagnostic change is intentional.
 - `just upstream-drift` fails: inspect new, removed, deprecated, or changed markdownlint rules and update local rule/catalog/config metadata before releasing.
 - CI required checks are pending or missing: verify workflow job names still match the branch protection required check names.

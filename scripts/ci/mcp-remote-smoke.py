@@ -9,15 +9,17 @@ import sys
 import time
 from pathlib import Path
 from smoke_process import stop_server
+from mcp_http import assert_body_timeout, find_port
 
 
 class McpRemoteSmoke:
     token = "kml-remote-smoke-token"
     endpoint = "/mcp"
 
-    def __init__(self, command: list[str]):
+    def __init__(self, command: list[str], check_deadline: bool):
+        self.check_deadline = check_deadline
         self.command = command
-        self.port = self.find_port()
+        self.port = find_port()
         self.process = None
 
     def run(self) -> None:
@@ -29,6 +31,9 @@ class McpRemoteSmoke:
             self.assert_tools_are_text_only()
             self.assert_check_text()
             self.assert_size_limit()
+            if self.check_deadline:
+                assert_body_timeout(self.port, self.endpoint, self.token)
+                self.assert_initialized()
         finally:
             self.stop_server()
 
@@ -37,7 +42,7 @@ class McpRemoteSmoke:
         env["KML_MCP_REMOTE_ADDR"] = f"127.0.0.1:{self.port}"
         env["KML_MCP_REMOTE_TOKEN"] = self.token
         env["KML_MCP_REMOTE_MAX_BODY_BYTES"] = "4096"
-        env["KML_MCP_REMOTE_TIMEOUT_MS"] = "5000"
+        env["KML_MCP_REMOTE_TIMEOUT_MS"] = "1000" if self.check_deadline else "5000"
         env["KML_MCP_REMOTE_MAX_CONCURRENCY"] = "2"
         return subprocess.Popen(
             self.command,
@@ -157,12 +162,6 @@ class McpRemoteSmoke:
         return f"{message}\n{stderr}"
 
     @staticmethod
-    def find_port() -> int:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.bind(("127.0.0.1", 0))
-            return int(sock.getsockname()[1])
-
-    @staticmethod
     def assert_equal(actual: object, expected: object, label: str) -> None:
         if actual != expected:
             raise AssertionError(f"{label}: expected {expected!r}, got {actual!r}")
@@ -170,6 +169,7 @@ class McpRemoteSmoke:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Smoke test kml-mcp-remote over Streamable HTTP.")
+    parser.add_argument("--check-deadline", action="store_true")
     parser.add_argument("--bin", type=Path, help="Path to kml-mcp-remote executable.")
     parser.add_argument("--command", nargs=argparse.REMAINDER, help="Command that starts kml-mcp-remote.")
     return parser.parse_args()
@@ -187,7 +187,7 @@ def main() -> int:
     if args.bin and not args.bin.exists():
         print(f"kml-mcp-remote binary not found: {args.bin}", file=sys.stderr)
         return 1
-    McpRemoteSmoke(command).run()
+    McpRemoteSmoke(command, args.check_deadline).run()
     print("MCP remote smoke passed")
     return 0
 

@@ -170,4 +170,23 @@ mod tests {
 
         assert!(diagnostics.is_empty());
     }
+
+    #[test]
+    fn ignores_empty_and_html_emphasis_ranges() {
+        let text = "Start ` * italic * ` end\n";
+        assert!(SpacesInEmphasisRule
+            .evaluate(Path::new("x.md"), text)
+            .is_empty());
+        let rule = SpacesInEmphasisRule;
+        for text in [
+            "*   *\n",
+            "word * start* here\n",
+            "word * text `code` end *\n",
+        ] {
+            assert!(rule.evaluate(Path::new("doc.md"), text).is_empty());
+        }
+        assert!(rule
+            .evaluate(Path::new("doc.md"), "<b>* text *</b>\n")
+            .is_empty());
+    }
 }

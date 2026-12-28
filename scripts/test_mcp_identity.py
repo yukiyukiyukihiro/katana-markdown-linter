@@ -76,4 +76,6 @@ class ReleasePublisher(unittest.TestCase):
     def test_release_job_checks_identity_before_tagging(self):
         workflow = Path(".github/workflows/release.yml").read_text()
         release = workflow.split("\n  release:\n", 1)[1].split("\n  release-cleanup:", 1)[0]
-        self.assertLess(release.index("scripts/release/resolve-release-version.sh"), release.index("scripts/release/assert-tag-safe.sh"))
+        self.assertLess(release.index("resolve-release-version.sh"), release.index("release-sign"))
+        sign = Path(".github/actions/release-sign/action.yml").read_text()
+        self.assertIn("scripts/release/assert-tag-safe.sh", sign)

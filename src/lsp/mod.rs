@@ -60,6 +60,15 @@ mod tests {
             LspUri::path("file:///home/a%2520b.md?query#section"),
             PathBuf::from("/home/a%20b.md")
         );
+        #[cfg(unix)]
+        assert_eq!(
+            LspUri::path("file://server/shared/notes.md"),
+            PathBuf::from("file://server/shared/notes.md")
+        );
+    }
+
+    #[test]
+    fn drive_letter_is_platform_specific() {
         let win_uri = "file:///C:/path/to/file.md";
         let win_path = LspUri::path(win_uri);
 

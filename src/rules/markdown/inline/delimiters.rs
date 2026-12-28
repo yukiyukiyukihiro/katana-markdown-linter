@@ -175,3 +175,7 @@ fn character_after(line: &str, byte_offset: usize) -> Option<&str> {
             &line[start..start + character.len_utf8()]
         })
 }
+
+#[cfg(test)]
+#[path = "delimiters_boundary_tests.rs"]
+mod boundary_tests;

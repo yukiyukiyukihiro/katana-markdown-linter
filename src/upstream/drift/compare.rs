@@ -3,6 +3,10 @@ use super::types::{DriftItem, DriftReport, DriftSummary, DriftType};
 use crate::upstream::document::{UpstreamCatalog, UpstreamRuleDocument};
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+#[path = "compare_tests.rs"]
+mod compare_tests;
+
 pub(super) fn compare_with_local(catalog: &UpstreamCatalog) -> DriftReport {
     let local_rules = local_rule_map();
     let upstream_rules = catalog

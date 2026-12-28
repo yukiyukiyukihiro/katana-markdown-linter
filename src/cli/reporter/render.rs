@@ -53,10 +53,7 @@ pub(in crate::cli) fn output_report(
         OutputFormat::Text => print_text_report(report, fix_mode, cli, locale),
         OutputFormat::Json => {
             let report = LocalizedCliReport::from_report(report, locale);
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?
-            );
+            println!("{}", crate::output::Output::pretty_json(&report)?);
         }
     }
     Ok(())
@@ -163,4 +160,31 @@ fn statistics_params(report: &CliReport) -> MessageParams {
     .into_iter()
     .map(|(key, value)| (key.to_string(), value.to_string()))
     .collect()
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+    use crate::cli::reporter::CliSummary;
+
+    #[test]
+    fn empty_report_renders_no_files_and_verbose_command() {
+        let report = CliReport {
+            command: "check",
+            files: Vec::new(),
+            errors: Vec::new(),
+            summary: CliSummary::default(),
+        };
+        let output = render_text_report(
+            &report,
+            false,
+            &Cli {
+                verbose: true,
+                ..Cli::default()
+            },
+            Locale::En,
+        );
+        assert!(output.contains("No Markdown files found"));
+        assert!(output.contains("command: check"));
+    }
 }

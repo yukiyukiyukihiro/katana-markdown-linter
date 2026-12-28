@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn ast_linter_npm_wrapper_publish_is_tokenless() {
-    let workflow = read_workspace_file(".github/workflows/release.yml");
+    let workflow = release_surface();
     let violations = ["NPM_TOKEN", "NODE_AUTH_TOKEN"]
         .into_iter()
         .filter(|forbidden| workflow.contains(forbidden))
@@ -16,7 +16,7 @@ fn ast_linter_npm_wrapper_publish_is_tokenless() {
 
 #[test]
 fn ast_linter_release_pr_merge_enables_release_publication_path() {
-    let workflow = read_workspace_file(".github/workflows/release.yml");
+    let workflow = release_surface();
     let required_release_pr_conditions = [
         "github.event_name == 'pull_request'",
         "github.event.pull_request.merged == true",

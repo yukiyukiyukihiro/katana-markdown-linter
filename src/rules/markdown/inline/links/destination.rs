@@ -73,3 +73,7 @@ fn closing_paren(line: &str, start: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+#[path = "destination_boundary_tests.rs"]
+mod boundary_tests;

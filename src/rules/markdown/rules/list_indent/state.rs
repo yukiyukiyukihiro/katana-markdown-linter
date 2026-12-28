@@ -155,3 +155,7 @@ fn nearest_unordered_parent(
         .filter(|list_indent| list_indent.actual < leading)
         .max_by_key(|list_indent| list_indent.actual)
 }
+
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod tests;

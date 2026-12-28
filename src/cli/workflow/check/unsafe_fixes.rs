@@ -27,7 +27,8 @@ pub(super) fn resolve_unsafe_fix_policy(
     let mut stderr = io::stderr();
     write_unsafe_fix_summary(&mut stderr, &candidates, locale)?;
     if cli.yes {
-        writeln!(stderr, "Unsafe fixes approved by --yes.").map_err(|err| err.to_string())?;
+        writeln!(stderr, "Unsafe fixes approved by --yes.")
+            .map_err(crate::output::Output::error_message)?;
         return Ok(UnsafeFixPolicy {
             include_unsafe: true,
             declined: false,
@@ -37,21 +38,17 @@ pub(super) fn resolve_unsafe_fix_policy(
 }
 
 fn confirm_unsafe_fixes(stderr: &mut impl Write) -> Result<UnsafeFixPolicy, String> {
-    if cfg!(test) {
+    if cfg!(test) || !io::stdin().is_terminal() {
         return Err("unsafe fixes require --yes in non-interactive mode".to_string());
     }
-    if !io::stdin().is_terminal() {
-        return Err("unsafe fixes require --yes in non-interactive mode".to_string());
-    }
-
     let stdin = io::stdin();
     let mut stdin = stdin.lock();
     let approved = super::super::config_cmd::prompt_unsafe_confirmation(&mut stdin, stderr)?;
     if approved {
-        writeln!(stderr, "Unsafe fixes approved.").map_err(|err| err.to_string())?;
+        writeln!(stderr, "Unsafe fixes approved.").map_err(crate::output::Output::error_message)?;
     } else {
         writeln!(stderr, "Unsafe fixes declined; no files changed.")
-            .map_err(|err| err.to_string())?;
+            .map_err(crate::output::Output::error_message)?;
     }
     Ok(UnsafeFixPolicy {
         include_unsafe: approved,
@@ -71,13 +68,14 @@ fn collect_unsafe_fix_candidates(
 ) -> Result<Vec<UnsafeFixCandidateSummary>, String> {
     let mut summaries = Vec::new();
     for path in files {
-        let content =
-            std::fs::read_to_string(path).map_err(|err| format!("{}: {err}", path.display()))?;
-        let config = session
-            .load_for_path(path)
-            .map_err(|err| format!("{}: {err}", path.display()))?;
+        let with_path = |err: String| format!("{}: {err}", path.display());
+        let content = std::fs::read_to_string(path)
+            .map_err(crate::output::Output::error_message)
+            .map_err(with_path)?;
+        let config = session.load_for_path(path).map_err(with_path)?;
         let diagnostics = MarkdownLinter::lint_for_path(path, &content, &config.lint_options)
-            .map_err(|err| format!("{}: {err}", path.display()))?;
+            .map_err(crate::output::Output::error_message)
+            .map_err(with_path)?;
         summaries.extend(summarize_unsafe_diagnostics(path, diagnostics));
     }
     Ok(summaries)
@@ -121,7 +119,7 @@ fn write_unsafe_fix_summary(
         "Unsafe fixes requested: {total} candidate{}",
         plural(total)
     )
-    .map_err(|err| err.to_string())?;
+    .map_err(crate::output::Output::error_message)?;
     for candidate in candidates {
         writeln!(
             writer,
@@ -131,7 +129,44 @@ fn write_unsafe_fix_summary(
             candidate.count,
             plural(candidate.count)
         )
-        .map_err(|err| err.to_string())?;
+        .map_err(crate::output::Output::error_message)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summary_propagates_both_header_and_entry_write_failures() {
+        let items = [UnsafeFixCandidateSummary {
+            path: "x.md".into(),
+            rule_id: "MD036".into(),
+            count: 1,
+        }];
+        for len in [0, "Unsafe fixes requested: 1 candidate\n".len()] {
+            let mut output = vec![0; len];
+            assert!(write_unsafe_fix_summary(&mut output[..], &items, Locale::En).is_err());
+        }
+    }
+
+    #[test]
+    fn candidate_collection_retains_file_context_on_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("test.md");
+        let files = std::slice::from_ref(&file);
+        let mut missing = ConfigSession::new(Some(&dir.path().join("bad.json")));
+        std::fs::write(&file, "# Title\n").unwrap();
+        let message = collect_unsafe_fix_candidates(files, &mut missing)
+            .err()
+            .unwrap();
+        assert!(message.contains("test.md"));
+        let mut default = ConfigSession::new(None);
+        assert!(collect_unsafe_fix_candidates(files, &mut default)
+            .unwrap()
+            .is_empty());
+        std::fs::remove_file(&file).unwrap();
+        assert!(collect_unsafe_fix_candidates(files, &mut default).is_err());
+    }
 }

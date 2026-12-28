@@ -32,3 +32,7 @@ fn push_line(output: &mut String, prefix: char, line: &str) {
     output.push_str(line);
     output.push('\n');
 }
+
+#[cfg(test)]
+#[path = "diff_tests.rs"]
+mod tests;

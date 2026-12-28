@@ -59,17 +59,20 @@ pub(super) async fn handle_mcp(
             "too many concurrent requests",
         );
     };
+    /* WHY: 本文の到着が止まった場合も同時実行枠を期限内に返す。 */
+    let timeout = state.limits.request_timeout;
+    tokio::time::timeout(timeout, dispatch(&state, request))
+        .await
+        .unwrap_or_else(|_| plain_response(StatusCode::REQUEST_TIMEOUT, "request timed out"))
+}
+
+async fn dispatch(state: &RemoteHttpState, request: Request<Body>) -> Response<Body> {
     let request = match read_limited_body(request, state.limits.max_body_bytes).await {
         Ok(request) => request,
         Err(error) => return error.into_response(),
     };
-    match tokio::time::timeout(state.limits.request_timeout, state.service.handle(request)).await {
-        Ok(response) => {
-            let (parts, body) = response.into_parts();
-            Response::from_parts(parts, Body::new(body))
-        }
-        Err(_) => plain_response(StatusCode::REQUEST_TIMEOUT, "request timed out"),
-    }
+    let (parts, body) = state.service.handle(request).await.into_parts();
+    Response::from_parts(parts, Body::new(body))
 }
 
 fn authorized(auth: &AuthConfig, request: &Request<Body>) -> bool {
@@ -122,6 +125,47 @@ fn plain_response(status: StatusCode, message: &str) -> Response<Body> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn missing_authorization_is_rejected_before_body_processing() {
+        let limits = RemoteLimits {
+            max_body_bytes: 8,
+            request_timeout: Duration::from_secs(1),
+            max_concurrency: 1,
+        };
+        let state = RemoteHttpState::new(
+            AuthConfig::Bearer("required".into()),
+            limits,
+            vec!["localhost".into()],
+        );
+        let denied = handle_mcp(State(state.clone()), Request::new(Body::from("123456789"))).await;
+        assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+        let request = Request::builder()
+            .header(header::AUTHORIZATION, "Bearer required")
+            .body(Body::from("ok"))
+            .unwrap();
+        assert!(authorized(&state.auth, &request));
+    }
+
+    #[tokio::test]
+    async fn requests_do_not_queue_behind_the_concurrency_limit() {
+        let limits = RemoteLimits {
+            max_body_bytes: 8,
+            request_timeout: Duration::from_secs(1),
+            max_concurrency: 1,
+        };
+        let state = RemoteHttpState::new(
+            AuthConfig::AnonymousTextOnly,
+            limits,
+            vec!["localhost".into()],
+        );
+        let permit = state.semaphore.acquire().await.unwrap();
+        let response = handle_mcp(State(state.clone()), Request::new(Body::empty())).await;
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        drop(permit);
+        let response = handle_mcp(State(state), Request::new(Body::from("123456789"))).await;
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    }
 
     #[tokio::test]
     async fn read_limited_body_rejects_payload_over_limit() {

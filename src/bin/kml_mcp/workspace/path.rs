@@ -57,3 +57,7 @@ fn is_symlink(path: &Path) -> Result<bool, String> {
         Err(error) => Err(format!("cannot inspect {}: {error}", path.display())),
     }
 }
+
+#[cfg(test)]
+#[path = "path_tests.rs"]
+mod tests;

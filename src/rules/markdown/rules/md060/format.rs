@@ -5,6 +5,9 @@ use unicode_width::UnicodeWidthStr;
 mod delimiter;
 use delimiter::{column_widths, header_widths, minimum_width, normalize_delimiter};
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn safe_fix<'a>(
     ctx: &DocumentContext<'a>,
     options: &TableStyleOptions,

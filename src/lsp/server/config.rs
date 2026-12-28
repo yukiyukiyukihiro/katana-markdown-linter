@@ -1,7 +1,7 @@
 use super::LspServer;
 use crate::config::ConfigSession;
 use crate::lsp::LspUri;
-use crate::{FormatOptions, LintOptions};
+use crate::LintOptions;
 use serde_json::Value;
 
 impl LspServer {
@@ -10,10 +10,6 @@ impl LspServer {
         ConfigSession::new(None)
             .load_for_path(&path)?
             .validated_lint_options()
-    }
-
-    pub(super) fn get_format_options(&self, _uri: &str) -> Result<FormatOptions, String> {
-        Ok(FormatOptions::default())
     }
 
     pub(super) fn get_layout_lint_options(&self, uri: &str) -> Result<LintOptions, String> {

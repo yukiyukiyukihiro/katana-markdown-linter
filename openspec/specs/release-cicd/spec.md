@@ -53,7 +53,8 @@
 #### Scenario: Windows を含む CI matrix を実行する
 
 - **WHEN** pull request または main push が CI 対象ファイルを変更する
-- **THEN** system は Ubuntu、macOS、Windows の job を実行する
+- **THEN** system は Ubuntu、Windows の検査と、ローカル Apple Silicon 実機で行った同一 PR の検査証跡の照合を実行する
+- **AND** macOS の必須検査は Ubuntu で所有者の証跡と署名済み head、base、tree、lock、既定・全機能の行および関数カバレッジ 100% を確認し、不一致なら失敗する
 - **THEN** system は Windows 上で Rust workspace の build と test を検証する
 - **THEN** system は Windows 固有の path、shell、binary suffix 差分で失敗した場合に release を止める
 
@@ -95,7 +96,8 @@ release workflow は、supported target ごとの `kml` binary artifact を buil
 #### Scenario: release builds target matrix
 
 - **WHEN** release workflow が `vX.Y.Z` を公開する
-- **THEN** system は `x86_64-unknown-linux-gnu`、`x86_64-apple-darwin`、`aarch64-apple-darwin`、`x86_64-pc-windows-msvc` の `kml` binary を build する
+- **THEN** system は `x86_64-unknown-linux-gnu`、`aarch64-apple-darwin`、`x86_64-pc-windows-msvc` の `kml` binary を build する
+- **AND** macOS は arm64 のみを対象に、ローカルで実行検査した 3 種の配布物とチェックサムを Draft へ置き、署名タグ作成前と公開前に検査証跡との一致を要求する
 - **AND** system は target ごとの build failure を release failure として扱う
 - **AND** system は publish job が成功した target だけを黙って公開する状態を作らない
 

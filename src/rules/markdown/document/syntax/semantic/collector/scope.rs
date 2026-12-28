@@ -7,7 +7,7 @@ pub(super) fn remove_open_scope(scopes: &mut Vec<usize>, scope_index: usize) {
     }
 }
 
-pub(super) fn scope_kind(tag: &Tag<'_>) -> Option<ScopeKind> {
+pub(super) fn scope_kind(tag: &Tag<'_>) -> ScopeKind {
     match tag {
         Tag::Emphasis
         | Tag::Strong
@@ -15,7 +15,7 @@ pub(super) fn scope_kind(tag: &Tag<'_>) -> Option<ScopeKind> {
         | Tag::Superscript
         | Tag::Subscript
         | Tag::Link { .. }
-        | Tag::Image { .. } => Some(ScopeKind::Inline),
+        | Tag::Image { .. } => ScopeKind::Inline,
         Tag::Paragraph
         | Tag::Heading { .. }
         | Tag::BlockQuote(_)
@@ -31,6 +31,6 @@ pub(super) fn scope_kind(tag: &Tag<'_>) -> Option<ScopeKind> {
         | Tag::TableHead
         | Tag::TableRow
         | Tag::TableCell
-        | Tag::MetadataBlock(_) => Some(ScopeKind::Block),
+        | Tag::MetadataBlock(_) => ScopeKind::Block,
     }
 }

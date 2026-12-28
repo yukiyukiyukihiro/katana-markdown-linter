@@ -1,0 +1,29 @@
+name: release-pypi
+description: KML release pypi
+runs:
+  using: composite
+  steps:
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install just
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        with:
+          tool: just
+
+      - name: Build PyPI wrapper
+        shell: bash
+        run: |
+          python3 -m pip install --upgrade build
+          python3 -m build wrappers/python
+
+      - name: Verify PyPI package
+        shell: bash
+        run: just pypi-package-check
+
+      - name: Publish PyPI wrapper
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: wrappers/python/dist/

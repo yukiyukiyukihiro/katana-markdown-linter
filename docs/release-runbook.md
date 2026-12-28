@@ -125,7 +125,6 @@ The workflow creates or updates:
 - `.crate` package artifact
 - `.sha256` checksum
 - `kml-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz` and checksum
-- `kml-vX.Y.Z-x86_64-apple-darwin.tar.gz` and checksum
 - `kml-vX.Y.Z-aarch64-apple-darwin.tar.gz` and checksum
 - `kml-vX.Y.Z-x86_64-pc-windows-msvc.zip` and checksum
 - matching `kml-mcp-vX.Y.Z-<target>` archives and checksums
@@ -134,8 +133,20 @@ The workflow creates or updates:
 - `.mcpb.sha256` checksum
 - rendered MCP Registry `server.json`
 
-The `x86_64-apple-darwin` artifact uses GitHub Actions `macos-15-intel`
-because the older `macos-13` image is no longer supported.
+### Apple Silicon evidence
+
+macOS support targets arm64. Ubuntu and Windows runners build the two x86_64 targets.
+The required macOS check runs on Ubuntu and verifies the owner's PR receipt.
+No GitHub-hosted Mac is needed for the build, tests, or release.
+
+1. On an Apple Silicon Mac, sync master, sign and push the final commit, and open a Draft PR.
+2. Run `just macos-evidence PR_NUMBER` on the clean branch. Use native Rust, Python 3.11 or newer, GitHub CLI, RTK, Just, the LLVM tools and cargo-llvm-cov. Keep the logs under `tmp/mac-evidence`.
+3. Run `just macos-submit PATH_TO_RECEIPT_JSON` with the printed receipt path. This posts the results and file hashes to the Draft. On `release/vX.Y.Z` it first uploads only the six arm64 files to a version-matched **draft** release and compares GitHub's digests. Review the draft before merging.
+4. Rerun the macOS evidence check if it already reported missing results. A changed base, head, tree, lockfile or expired receipt requires a fresh run. Use a merge commit so both parents remain verifiable on master. For a follow-up commit on an existing non-versioned Draft, collect and submit before pushing to avoid a retry.
+
+The receipt expires after seven days. The owner attests to local execution.
+CI validates the exact checks, successful statuses, test counts, platform, and zero missed Rust lines and functions in both profiles.
+Local logs stay on the Mac. The release job verifies the downloaded arm64 files against the receipt before tagging and again after importing the Windows and Linux archives. It publishes the draft only after all 18 binary assets and the remaining release files have been uploaded.
 
 The root `action.yml` is the official GitHub Action channel from `v0.11.0`.
 Release preflight must keep `just action-smoke` passing before publishing a tag.
@@ -354,7 +365,7 @@ If workflow job names are changed, update branch protection in the same change. 
 ### Coverage blocking gate fails
 
 - Add tests for the newly uncovered paths.
-- If the gap is intentional, update `scripts/ci/coverage-baseline.txt` in the same review and explain why the baseline increased.
+- Run `just coverage-blocking` again. Both the default and all-feature Rust test suites must have zero uncovered lines and functions before release.
 
 ### GitHub Release was created but crates.io publish failed
 

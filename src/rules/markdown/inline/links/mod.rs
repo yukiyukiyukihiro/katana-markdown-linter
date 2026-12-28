@@ -168,3 +168,7 @@ fn inline_destination_link<'a>(
         },
     })
 }
+
+#[cfg(test)]
+#[path = "boundary_tests.rs"]
+mod boundary_tests;

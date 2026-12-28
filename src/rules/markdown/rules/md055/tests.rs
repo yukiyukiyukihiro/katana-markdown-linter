@@ -1,3 +1,4 @@
+use super::*;
 use crate::{LintOptions, MarkdownLinter, RuleConfig};
 use std::collections::HashMap;
 
@@ -54,4 +55,72 @@ fn ignores_html_links_and_mermaid_pipes_that_are_not_tables() {
     let results = MarkdownLinter::lint(content, &LintOptions::default()).expect("lint runs");
 
     assert!(results.iter().all(|result| result.rule_id != "MD055"));
+}
+
+#[test]
+fn supports_leading_only_style_and_skips_unsafe_fix() {
+    let content = "| A | B |\n|---|---|\n| `x` | y |\n";
+    let results = MarkdownLinter::lint(content, &md055_options("leading_only")).expect("lint runs");
+    assert!(results.iter().any(|result| result.rule_id == "MD055"));
+    let ctx = DocumentContext::new(std::path::Path::new("doc.md"), content);
+    let table = &ctx.tables()[0];
+    assert!(safe_fix(&ctx, table, PipeStyle::LeadingOnly).is_none());
+    assert_eq!(
+        format_row(&table.rows[0], PipeStyle::LeadingOnly),
+        "| A | B"
+    );
+    assert_eq!(
+        format_row(&table.rows[0], PipeStyle::LeadingAndTrailing),
+        "| A | B |"
+    );
+    assert_eq!(
+        format_row(&table.rows[0], PipeStyle::TrailingOnly),
+        "A | B |"
+    );
+    assert_eq!(
+        format_row(&table.rows[0], PipeStyle::NoLeadingOrTrailing),
+        "A | B"
+    );
+}
+
+#[test]
+fn skips_fix_when_removing_a_pipe_would_remove_an_empty_cell() {
+    let content = "| A | B |\n|---|---|\n|   | x |\n";
+    let ctx = DocumentContext::new(std::path::Path::new("doc.md"), content);
+    let table = &ctx.tables()[0];
+
+    assert!(table.rows.iter().all(|row| row.safe_to_fix));
+    assert_eq!(table.rows[2].cells[0].text, "");
+    assert!(safe_fix(&ctx, table, PipeStyle::NoLeadingOrTrailing).is_none());
+}
+
+#[test]
+fn configured_styles_match_the_corresponding_pipe_positions() {
+    for (setting, header, expected) in [
+        (
+            "leading_and_trailing",
+            "| A | B |",
+            PipeStyle::LeadingAndTrailing,
+        ),
+        ("leading_only", "| A | B", PipeStyle::LeadingOnly),
+        (
+            "no_leading_or_trailing",
+            "A | B",
+            PipeStyle::NoLeadingOrTrailing,
+        ),
+        ("trailing_only", "A | B |", PipeStyle::TrailingOnly),
+    ] {
+        let source = format!("{header}\n| --- | --- |\n");
+        let ctx = DocumentContext::new(std::path::Path::new("x.md"), &source);
+        assert_eq!(row_style(&ctx.tables()[0].rows[0]), expected);
+        let options = md055_options(setting);
+        assert_eq!(
+            configured_pipe_style(options.rules.get("MD055")),
+            Some(expected)
+        );
+    }
+    assert_eq!(
+        configured_pipe_style(md055_options("unknown").rules.get("MD055")),
+        None
+    );
 }

@@ -124,3 +124,18 @@ fn whole_line_fix(
         replacement,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::markdown::DocumentContext;
+    use std::path::Path;
+
+    #[test]
+    fn empty_closed_heading_and_escaped_closer_are_ignored() {
+        let ctx = DocumentContext::new(Path::new("doc.md"), "#  ###\n# text \\###\n");
+        let meta = crate::rules::markdown::catalog::get_official_meta("MD020").unwrap();
+        let diagnostics = check_closed_atx_spacing(&ctx, &meta, |_, _| true);
+        assert!(diagnostics.is_empty());
+    }
+}

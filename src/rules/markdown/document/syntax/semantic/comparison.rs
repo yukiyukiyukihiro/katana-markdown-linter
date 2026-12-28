@@ -45,12 +45,10 @@ impl SemanticIndex {
         replacement: &str,
         block_scope: Option<usize>,
     ) -> bool {
-        if let Some(scope) = block_scope.and_then(|index| self.block_scopes.get(index)) {
-            if let Some(equal) = self.compare_block_scope(content, range, replacement, scope) {
-                return equal;
-            }
-        }
-        self.full_source_matches_replacement(content, range, replacement)
+        block_scope
+            .and_then(|index| self.block_scopes.get(index))
+            .and_then(|scope| self.compare_block_scope(content, range, replacement, scope))
+            .unwrap_or_else(|| self.full_source_matches_replacement(content, range, replacement))
     }
 
     fn compare_inline_scope(

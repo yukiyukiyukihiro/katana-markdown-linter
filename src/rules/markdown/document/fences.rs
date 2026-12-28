@@ -45,20 +45,13 @@ fn direct_fence_marker(rest: &str, offset: usize) -> Option<FenceLineMarker> {
 fn fence_marker(trimmed: &str) -> Option<(FenceKind, usize)> {
     let mut chars = trimmed.chars();
     let marker = chars.next()?;
-    if marker != '`' && marker != '~' {
-        return None;
-    }
+    let kind = match marker {
+        '`' => FenceKind::Backtick,
+        '~' => FenceKind::Tilde,
+        _ => return None,
+    };
     let length = trimmed.chars().take_while(|ch| *ch == marker).count();
-    if length < MIN_FENCE_MARKER_LENGTH {
-        return None;
-    }
-    if trimmed.starts_with("```") {
-        Some((FenceKind::Backtick, length))
-    } else if trimmed.starts_with("~~~") {
-        Some((FenceKind::Tilde, length))
-    } else {
-        None
-    }
+    (length >= MIN_FENCE_MARKER_LENGTH).then_some((kind, length))
 }
 
 fn list_marker_len(rest: &str) -> Option<usize> {

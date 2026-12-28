@@ -84,5 +84,12 @@ class FileLengthGateTests(unittest.TestCase):
             self.assertEqual(gate["violations"]([path]), [(path, 201)])
 
 
+class CompositeActionLimits(unittest.TestCase):
+    def test_composite_actions_are_always_implementation_files(self):
+        for name in ["action.yml", "action.yaml"]:
+            self.assertTrue(gate["implementation"](Path(".github/actions/release-tools") / name))
+        self.assertTrue(gate["implementation"](Path(".github/workflows/release.yml")))
+
+
 if __name__ == "__main__":
     unittest.main()

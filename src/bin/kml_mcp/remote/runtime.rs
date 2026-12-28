@@ -21,12 +21,16 @@ impl KmlMcpRemoteRuntime {
             .route(&config.endpoint, any(handle_mcp))
             .with_state(state);
 
+        let listener = tokio::net::TcpListener::bind(config.addr).await?;
+        let shutdown = shutdown_signal()?;
         eprintln!(
             "kml-mcp-remote listening on http://{}{}",
-            config.addr, config.endpoint
+            listener.local_addr()?,
+            config.endpoint
         );
-        let listener = tokio::net::TcpListener::bind(config.addr).await?;
-        axum::serve(listener, app).await?;
+        axum::serve(listener, app)
+            .with_graceful_shutdown(shutdown)
+            .await?;
         Ok(())
     }
 }
@@ -41,4 +45,20 @@ fn init_logging() {
 
 fn invalid_input(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+#[cfg(unix)]
+fn shutdown_signal() -> io::Result<impl std::future::Future<Output = ()>> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let mut stop = signal(SignalKind::terminate())?;
+    Ok(async move {
+        stop.recv().await;
+    })
+}
+
+#[cfg(not(unix))]
+fn shutdown_signal() -> io::Result<impl std::future::Future<Output = ()>> {
+    Ok(async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
 }

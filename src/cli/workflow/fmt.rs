@@ -9,7 +9,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
-
 pub(super) fn run_fmt(cli: &Cli, locale: Locale) -> Result<i32, String> {
     let mut config_session = ConfigSession::new(cli.config.as_deref());
     let mut report = CliReport {
@@ -39,7 +38,9 @@ pub(super) fn run_fmt(cli: &Cli, locale: Locale) -> Result<i32, String> {
     output_report(&report, true, cli, locale)?;
     Ok(exit_code)
 }
-
+#[cfg(test)]
+#[path = "fmt_tests.rs"]
+mod tests;
 fn format_files(
     report: &mut CliReport,
     files: Vec<std::path::PathBuf>,
@@ -125,7 +126,7 @@ fn run_stdin_fmt(
     let mut content = String::new();
     io::stdin()
         .read_to_string(&mut content)
-        .map_err(|err| err.to_string())?;
+        .map_err(crate::output::Output::error_message)?;
     let config = match config_session.load_for_path(Path::new("<stdin>")) {
         Ok(config) => config,
         Err(err) => {
@@ -133,7 +134,7 @@ fn run_stdin_fmt(
                 cli,
                 locale,
                 vec![CliError::config(Path::new("<stdin>"), err)],
-            )
+            );
         }
     };
     if !config.validation_errors.is_empty() {
@@ -162,7 +163,7 @@ fn format_stdin(
                 cli,
                 locale,
                 vec![CliError::rule(Path::new("<stdin>"), message)],
-            )
+            );
         }
     };
     if cli.diff {
@@ -194,6 +195,6 @@ pub(super) fn format_stdin_content(
         &FormatOptions::default(),
         lint_options,
     )
-    .map_err(|err| err.to_string())?
+    .map_err(crate::output::Output::error_message)?
     .content)
 }

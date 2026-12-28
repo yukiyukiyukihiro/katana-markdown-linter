@@ -21,3 +21,6 @@ pub(in crate::rules::markdown) use types::{LinkStyle, ParsedEmphasisSpan, Resolv
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod boundaries;

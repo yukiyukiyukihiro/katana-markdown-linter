@@ -58,7 +58,6 @@ class HomebrewFormulaTool:
             target = archive_name.removeprefix(prefix).removesuffix(".tar.gz")
             if target not in {
                 "x86_64-unknown-linux-gnu",
-                "x86_64-apple-darwin",
                 "aarch64-apple-darwin",
             }:
                 continue
@@ -93,7 +92,6 @@ class HomebrewFormulaTool:
             lines.extend(["  keg_only :versioned_formula", ""])
         mac_assets = [
             by_target.get("aarch64-apple-darwin"),
-            by_target.get("x86_64-apple-darwin"),
         ]
         mac_assets = [asset for asset in mac_assets if asset is not None]
         if mac_assets:
@@ -130,10 +128,9 @@ class HomebrewFormulaTool:
     def _render_macos(self, assets: list[FormulaAsset]) -> list[str]:
         lines = ["  on_macos do"]
         for asset in assets:
-            cpu_block = "on_arm" if asset.target.startswith("aarch64") else "on_intel"
             lines.extend(
                 [
-                    f"    {cpu_block} do",
+                    "    on_arm do",
                     f"      url \"{asset.url(self.repo, self.version)}\"",
                     f"      sha256 \"{asset.checksum}\"",
                     "    end",

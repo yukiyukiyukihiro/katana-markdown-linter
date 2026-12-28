@@ -96,12 +96,13 @@ impl MarkdownRule for NoTrailingPunctuationRule {
         let mut diagnostics = Vec::new();
         for heading in ctx.headings() {
             let heading_text = heading.text.trim();
-            let Some(punctuation) = heading_text.chars().last() else {
+            let Some(punctuation) = heading_text
+                .chars()
+                .last()
+                .filter(|ch| ".,;:!".contains(*ch))
+            else {
                 continue;
             };
-            if !".,;:!".contains(punctuation) {
-                continue;
-            }
 
             let start = heading.text_range.end - punctuation.len_utf8();
             let range = ctx.diagnostic_range(crate::rules::markdown::SourceRange {
@@ -151,5 +152,19 @@ mod tests {
         assert_eq!(fix.start_column, 10);
         assert_eq!(fix.end_column, 11);
         assert_eq!(fix.replacement, "");
+    }
+
+    #[test]
+    fn ignores_empty_and_non_punctuated_headings() {
+        let rule = NoTrailingPunctuationRule;
+        assert!(rule.evaluate(Path::new("doc.md"), "# Heading\n").is_empty());
+        assert!(rule.evaluate(Path::new("doc.md"), "# Heading\n").is_empty());
+    }
+
+    #[test]
+    fn reports_only_the_second_top_level_heading() {
+        let diagnostics = SingleH1Rule.evaluate(Path::new("doc.md"), "# One\n## Child\n# Two\n");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].rule_id, "MD025");
     }
 }

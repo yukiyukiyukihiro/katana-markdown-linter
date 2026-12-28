@@ -1,3 +1,6 @@
+#[path = "support/release_workflow.rs"]
+mod release_workflow;
+use release_workflow::release_surface;
 use std::path::PathBuf;
 
 #[test]
@@ -29,7 +32,7 @@ impl McpWrapperDistributionContract {
             pypi_package: read_workspace_file("wrappers/python/pyproject.toml"),
             pypi_verifier: read_workspace_file("scripts/release/verify-pypi-package.py"),
             wrapper_smoke: read_workspace_file("scripts/release/smoke-wrappers.sh"),
-            release_workflow: read_workspace_file(".github/workflows/release.yml"),
+            release_workflow: release_surface(),
             release_verifier: read_workspace_file("scripts/release/verify-release-published.sh"),
         }
     }

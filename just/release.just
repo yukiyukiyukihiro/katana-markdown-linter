@@ -30,8 +30,8 @@ homebrew-formula: binary-package
 
 # Validate generated Homebrew formula output
 homebrew-formula-check: homebrew-formula
-    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --formula-name kml --output "{{HOMEBREW_FORMULA}}"
-    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --formula-name "kml@{{VERSION_BARE}}" --output "{{HOMEBREW_VERSIONED_FORMULA}}"
+    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --dist-dir "{{BINARY_DIST_DIR}}" --formula-name kml --output "{{HOMEBREW_FORMULA}}"
+    python3 scripts/release/homebrew_formula.py check --version "{{VERSION}}" --dist-dir "{{BINARY_DIST_DIR}}" --formula-name "kml@{{VERSION_BARE}}" --output "{{HOMEBREW_VERSIONED_FORMULA}}"
 
 # Exercise npm and Python wrapper launchers against local binary archives
 wrapper-smoke: binary-package mcp-binary-package
@@ -69,6 +69,7 @@ release-test:
 release-target-check: file-length-gate
     scripts/release/verify-version.sh "{{VERSION}}"
     python3 scripts/release/verify-release-target.py --target-version "{{VERSION}}" --repo "{{RELEASE_REPO}}"
+    @if [ "${GITHUB_WORKFLOW:-}" = "Release" ] && [ "${GITHUB_JOB:-}" = "release" ]; then scripts/ci/release-coverage.sh; fi
 
 # Plan non-destructive recovery for an accidental release (BAD_VERSION=vX.Y.Z)
 release-recovery-plan: bad-version-required
@@ -113,7 +114,7 @@ release-publish: release-tag
 release: release-publish
 
 # Create and push a signed annotated tag for VERSION
-release-tag:
+release-tag: coverage-blocking
     scripts/release/verify-version.sh "{{VERSION}}"
     python3 scripts/release/verify-release-target.py --target-version "{{VERSION}}" --repo "{{RELEASE_REPO}}"
     scripts/release/assert-tag-safe.sh "{{TAG}}"

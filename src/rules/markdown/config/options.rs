@@ -15,7 +15,7 @@ impl MarkdownLintConfig {
             .and_then(Value::as_bool)
             .unwrap_or(true);
 
-        seed_default_rules(&mut options, default_enabled);
+        seed_default_rules(&mut options, default_enabled, rule_map.keys().copied());
         let Some(root) = self.raw.as_object() else {
             return options;
         };
@@ -58,17 +58,19 @@ fn set_rule_properties(
     }
 }
 
-fn seed_default_rules(options: &mut LintOptions, default_enabled: bool) {
-    for rule in crate::rules::markdown::MarkdownLinterOps::user_configurable_rules() {
-        if let Some(meta) = rule.official_meta() {
-            options.rules.insert(
-                meta.code.to_string(),
-                RuleConfig {
-                    enabled: default_enabled,
-                    properties: HashMap::new(),
-                },
-            );
-        }
+fn seed_default_rules(
+    options: &mut LintOptions,
+    default_enabled: bool,
+    ids: impl Iterator<Item = &'static str>,
+) {
+    for id in ids {
+        options.rules.insert(
+            id.to_string(),
+            RuleConfig {
+                enabled: default_enabled,
+                properties: HashMap::new(),
+            },
+        );
     }
 }
 
