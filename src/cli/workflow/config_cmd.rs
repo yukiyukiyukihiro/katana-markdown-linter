@@ -19,7 +19,7 @@ pub(super) fn render_rule(
     format: OutputFormat,
     locale: Locale,
 ) -> Result<String, String> {
-    let rules = crate::RuleCatalogService::available_rules();
+    let rules = crate::RuleCatalogService::available_rules_ref();
     if let Some(rule_id) = rule_id {
         let Some(rule) = rules.iter().find(|rule| rule.id == rule_id) else {
             return Err(format!("unknown rule: {rule_id}"));
@@ -28,7 +28,7 @@ pub(super) fn render_rule(
     }
 
     match format {
-        OutputFormat::Text => Ok(render_rule_list(&rules, locale)),
+        OutputFormat::Text => Ok(render_rule_list(rules, locale)),
         OutputFormat::Json => {
             let rules = rules
                 .iter()

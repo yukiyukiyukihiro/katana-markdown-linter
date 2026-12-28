@@ -6,15 +6,17 @@ pub struct RuleCatalogService;
 impl RuleCatalogService {
     #[inline]
     pub fn available_rules() -> Vec<RuleMeta> {
+        Self::available_rules_ref().to_vec()
+    }
+
+    pub(crate) fn available_rules_ref() -> &'static [RuleMeta] {
         static AVAILABLE_RULES: OnceLock<Vec<RuleMeta>> = OnceLock::new();
-        AVAILABLE_RULES
-            .get_or_init(|| catalog::RuleCatalog::build().to_rule_meta())
-            .clone()
+        AVAILABLE_RULES.get_or_init(|| catalog::RuleCatalog::build().to_rule_meta())
     }
 
     pub fn localized_available_rules(language_code: &str) -> Vec<RuleMeta> {
-        Self::available_rules()
-            .into_iter()
+        Self::available_rules_ref()
+            .iter()
             .map(|rule| rule.localized(language_code))
             .collect()
     }

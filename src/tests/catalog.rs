@@ -1,6 +1,20 @@
 use super::*;
 
 #[test]
+fn shared_rule_metadata_is_stable_and_independent_of_owned_results() {
+    let shared = RuleCatalogService::available_rules_ref();
+    let mut owned = RuleCatalogService::available_rules();
+    assert_eq!(shared, owned);
+    owned[0].name.clear();
+    assert_ne!(shared, owned);
+    assert!(std::ptr::eq(
+        shared,
+        RuleCatalogService::available_rules_ref()
+    ));
+    assert_eq!(shared, RuleCatalogService::available_rules());
+}
+
+#[test]
 fn available_rules_exposes_official_rules() {
     let rules = RuleCatalogService::available_rules();
     assert!(rules.iter().any(|rule| rule.id == "MD001"));

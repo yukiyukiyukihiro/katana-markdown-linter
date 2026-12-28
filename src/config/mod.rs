@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 pub use crate::rules::markdown::config::*;
 pub use schema::{ConfigSchema, MARKDOWNLINT_CONFIG_SCHEMA_ID};
-pub(crate) use session::ConfigSession;
+pub(crate) use session::{ConfigSession, PreparedConfig};
 
 pub struct EffectiveConfig {
     pub config: MarkdownLintConfig,

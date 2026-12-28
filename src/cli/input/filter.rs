@@ -8,6 +8,9 @@ pub(super) fn filter_paths(
     cli: &Cli,
     explicit: bool,
 ) -> Result<Vec<PathBuf>, InputExpandError> {
+    if cli.include.is_empty() && cli.exclude.is_empty() {
+        return Ok(paths);
+    }
     let includes = compile_patterns(&cli.include)?;
     let excludes = compile_patterns(&cli.exclude)?;
     Ok(paths

@@ -1,3 +1,4 @@
+mod batch;
 mod config;
 mod stdin;
 mod unsafe_fixes;
@@ -10,11 +11,12 @@ use super::super::reporter::{
     output_report, print_diff, CliError, CliReport, CliSummary, FileReport,
 };
 use super::common::{apply_fixes_until_stable, FixedContent, UnsafeFixPolicy};
-use crate::config::ConfigSession;
+use crate::config::{ConfigSession, PreparedConfig};
 use crate::i18n::Locale;
 use crate::MarkdownLinter;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 pub(super) fn run_check_like(
     command: &'static str,
@@ -58,11 +60,22 @@ fn process_files(
     session: &mut ConfigSession,
     policy: &UnsafeFixPolicy,
 ) {
+    if !fix_mode && batch::run(report, &files, session) {
+        return;
+    }
     for path in files {
-        match check_file(&path, fix_mode, cli, session, policy) {
-            Ok(file) => report.files.push(file),
-            Err(error) => report.errors.push(error),
-        }
+        let config = session.load_for_path(&path);
+        record(
+            report,
+            check_file(&path, config, fix_mode.then_some((cli.diff, policy))),
+        );
+    }
+}
+
+fn record(report: &mut CliReport, result: Result<FileReport, CliError>) {
+    match result {
+        Ok(file) => report.files.push(file),
+        Err(error) => report.errors.push(error),
     }
 }
 
@@ -95,23 +108,19 @@ fn finish_report(
 
 fn check_file(
     path: &Path,
-    fix_mode: bool,
-    cli: &Cli,
-    session: &mut ConfigSession,
-    policy: &UnsafeFixPolicy,
+    config: Result<Arc<PreparedConfig>, String>,
+    fix: Option<(bool, &UnsafeFixPolicy)>,
 ) -> Result<FileReport, CliError> {
     let content = fs::read_to_string(path).map_err(|err| CliError::filesystem(path, err))?;
-    let config = session
-        .load_for_path(path)
-        .map_err(|err| CliError::config(path, err))?;
+    let config = config.map_err(|err| CliError::config(path, err))?;
     let options = &config.lint_options;
     let diagnostics = MarkdownLinter::lint_for_path(path, &content, options)
         .map_err(|err| CliError::rule(path, err.to_string()))?;
-    if fix_mode {
+    if let Some((diff, policy)) = fix {
         let fixed =
             apply_fixes_until_stable(&content, path, diagnostics, options, policy.include_unsafe)
                 .map_err(|err| CliError::rule(path, err))?;
-        return fixed_file_report(path, &content, fixed, cli.diff);
+        return fixed_file_report(path, &content, fixed, diff);
     }
     Ok(FileReport {
         path: path.display().to_string(),
