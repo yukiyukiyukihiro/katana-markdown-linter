@@ -6,6 +6,7 @@ fn run(args: &[&str], input: &str) -> std::process::Output {
 }
 
 fn run_bytes(args: &[&str], input: &[u8]) -> std::process::Output {
+    assert!(args.contains(&"--stdin"), "expected a stdin command");
     let mut child = Command::new(env!("CARGO_BIN_EXE_kml"))
         .args(args)
         .stdin(Stdio::piped())
@@ -101,8 +102,13 @@ fn fmt_stdin_reports_invalid_configs() {
 
 #[test]
 fn fmt_reports_invalid_glob_with_exit_two() {
-    let glob = run(&["fmt", "["], "# Title\n");
+    let glob = Command::new(env!("CARGO_BIN_EXE_kml"))
+        .args(["fmt", "["])
+        .stdin(Stdio::null())
+        .output()
+        .expect("kml should report the invalid glob");
     assert_eq!(glob.status.code(), Some(2));
+    assert!(glob.stdout.is_empty());
     assert!(String::from_utf8_lossy(&glob.stderr).contains("glob"));
 }
 

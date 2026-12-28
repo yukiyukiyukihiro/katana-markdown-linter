@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.21.1
+
+- Count Unicode characters in reference labels and handle multiline labels up to the CommonMark limit of 999 characters.
+- Improve link diagnostics and report invalid language server requests, failed edits and remote MCP body timeouts.
+- Ship macOS binaries for Apple Silicon only. Verify locally built archives against the tested source before publishing. Linux and Windows binaries remain available for x86_64.
+- Require zero uncovered Rust lines and functions with both default and all features enabled.
+
 ## v0.21.0
 
 - Reuse in-memory diagnostics for identical Markdown with matching effective settings. Any change triggers a full check.

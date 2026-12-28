@@ -12,7 +12,7 @@ repository root:
 
 ```sh
 rustup target add wasm32-wasip2
-just VERSION=v0.21.0 zed-extension-check
+just VERSION=v0.21.1 zed-extension-check
 ```
 
 To install the extension without publishing it, open Zed's command palette and
