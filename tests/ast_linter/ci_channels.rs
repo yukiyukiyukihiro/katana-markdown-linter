@@ -13,7 +13,7 @@ fn ast_linter_coverage_gate_counts_integration_tests() {
             "scripts/ci/coverage.sh: remove --lib --bins so integration-test coverage is counted",
         ),
         (
-            coverage.contains("measure default\nmeasure all-features --all-features")
+            includes_both_suites(&coverage)
                 && coverage.contains("cargo llvm-cov clean --workspace")
                 && coverage.contains("cargo llvm-cov report --show-missing-lines --fail-uncovered-lines 0 --fail-under-lines 100 --fail-uncovered-functions 0 --fail-under-functions 100")
                 && !coverage.contains("--ignore-filename-regex")
@@ -30,6 +30,21 @@ fn ast_linter_coverage_gate_counts_integration_tests() {
     .collect();
 
     assert_no_violations("coverage-gate-integration-tests", violations);
+}
+
+fn includes_both_suites(coverage: &str) -> bool {
+    let mut lines = coverage.lines();
+    lines.any(|line| line == "measure default")
+        && lines.next() == Some("measure all-features --all-features")
+}
+
+#[test]
+fn coverage_gate_requires_both_suites_with_lf_or_crlf() {
+    let script = read_workspace_file("scripts/ci/coverage.sh").replace("\r\n", "\n");
+    for source in [script.clone(), script.replace('\n', "\r\n")] {
+        assert!(includes_both_suites(&source));
+        assert!(!includes_both_suites(&source.replace("--all-features", "")));
+    }
 }
 
 #[test]
