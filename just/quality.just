@@ -27,7 +27,7 @@ ast-lint:
     cargo test -j {{JOBS}} --test ast_linter -- --nocapture
 
 file-length-gate:
-    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py scripts/test_mcp_identity.py scripts/test_editor_registries.py scripts/test_editor_publication.py scripts/test_editor_workflow.py scripts/test_arm_targets.py scripts/test_mac_assets.py scripts/test_mac_checks.py scripts/test_mac_receipt.py
+    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py scripts/test_mcp_identity.py scripts/test_editor_registries.py scripts/test_editor_publication.py scripts/test_editor_workflow.py scripts/test_pypi_workflow.py scripts/test_arm_targets.py scripts/test_mac_assets.py scripts/test_mac_checks.py scripts/test_mac_receipt.py
     {{RTK_CMD}}python3 scripts/ci/file-length-gate.py --all
     {{RTK_CMD}}python3 scripts/ci/file-length-gate.py --workflows
 

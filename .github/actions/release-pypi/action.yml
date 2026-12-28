@@ -13,6 +13,13 @@ runs:
         with:
           tool: just
 
+      - name: Require a matching signed release and an unpublished PyPI version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KML_REQUESTED_VERSION: ${{ github.event.inputs.version }}
+        run: scripts/release/verify-pypi-target.sh "$KML_REQUESTED_VERSION"
+
       - name: Build PyPI wrapper
         shell: bash
         run: |
@@ -22,8 +29,3 @@ runs:
       - name: Verify PyPI package
         shell: bash
         run: just pypi-package-check
-
-      - name: Publish PyPI wrapper
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          packages-dir: wrappers/python/dist/
