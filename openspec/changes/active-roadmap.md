@@ -48,6 +48,7 @@ This file maps visible post-`v0.3.0` work areas to OpenSpec changes.
 - `v0.18.7`: 永久欠番。公開事故により同一版番号の再公開を試みず、`v0.18.8` へも進めない。
 - `v0.19.0`: `v0-19-0-editor-capability-completion` で扱う。VS Code / Zed の未提供 editor 機能を実用水準へ引き上げ、最終 editor dogfood まで完了する開発ライン。
 - `v0.21.0`: `v0-21-0-editor-marketplace-publication` で扱う。editor dogfood と公開前提条件が通過した後の Marketplace 公開ライン。
+- [v0.21.1](archive/2026-12-28-v0-21-1-cli-release/tasks.md) shipped the core packages with Apple Silicon as the macOS target. [Editor publication](v0-21-0-editor-marketplace-publication/tasks.md) tracks both stores against that signed release.
 - `v0.17.7`: `check --fix --unsafe --yes` の既存挙動を CLI help と README で発見できるようにし、unsafe fix opt-in の契約を回帰テストで固定する。
 
 | Priority | Work Area | Change | Why Now |

@@ -56,7 +56,7 @@
 ## 5. 検証
 
 - [x] 5.1 `just release-check`
-- [ ] 5.2 `PUBLISH_VSCODE_EXTENSION=true PUBLISH_ZED_EXTENSION=true ZED_EXTENSION_PUBLICATION_PR_URL=<url> just VERSION=v0.21.0 release-verify`
+- [ ] 5.2 `PUBLISH_VSCODE_EXTENSION=true PUBLISH_ZED_EXTENSION=true ZED_EXTENSION_PUBLICATION_PR_URL=<url> just VERSION=v0.21.1 release-verify`
 - [x] 5.3 `just ast-lint`
 - [x] 5.4 `scripts/openspec validate v0-21-0-editor-marketplace-publication --strict`
 
@@ -83,6 +83,26 @@
 - On 2026-12-28 UTC, `just VERSION=v0.21.0 release-target-check` and `just VERSION=v0.21.0 release-verify` passed with editor flags off. The tests retrieved [crates.io](https://crates.io/crates/katana-markdown-linter/0.21.0), [npm](https://www.npmjs.com/package/katana-markdown-linter/v/0.21.0), [PyPI](https://pypi.org/project/katana-markdown-linter/0.21.0/) and both Homebrew formulae. The published [MCP Registry metadata](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.yukiyukiyukihiro%2Fkml/versions/0.21.0) identified the same bundle digest as GitHub.
 - The [VS Code dispatch](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52226027363) passed the packaged extension tests, then failed during upload because the token had expired. Verification at 04:43:36 UTC reported no matching version. Refresh the repository credential and verify absence before retrying that channel only.
 - Zed registration requires the maintainer's manual Zed test and submission. Verify both registries before archiving this change.
+
+## v0.21.1 editor verification
+
+The [signed release](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.1)
+at `4ad3f95a32dae6f198bde3e048651ef8f62653ad` is the current publication target.
+The v0.21.0 results above describe the earlier release.
+
+The two VSIX builds had identical contents across all 417 entries.
+VS Code executed diagnostics, quick fixes, formatting and configuration
+reload against the packaged extension. Both Rust profiles reached 100%
+line and function coverage. The Marketplace publisher ID is `HiroyukiFuruno`.
+
+Zed 1.33.0 loaded the development extension from the six files under
+`editors/zed` at the tag. On Apple Silicon, an explicit executable path
+without arguments started `kml` with no arguments and disconnected.
+With `arguments: ["lsp"]` and a workspace reload, Zed displayed the MD018
+quick fix. The saved heading and formatted document matched the output
+of the downloaded CLI byte for byte. Both passed a second lint check.
+The [registration guide](../../../docs/release-readiness/zed-registration.md)
+covers the separate maintainer test, submission and upstream review.
 
 ## 品質評価スコア
 
