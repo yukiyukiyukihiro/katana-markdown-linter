@@ -4,6 +4,8 @@ use crate::rules::markdown::{
 };
 use std::path::Path;
 
+mod path;
+
 /// Internal broken-link rule. Hidden from user-facing UI.
 pub struct BrokenLinkRule;
 
@@ -42,8 +44,8 @@ fn broken_link_diagnostic(
     link: &crate::rules::markdown::InlineLink<'_>,
 ) -> Option<MarkdownDiagnostic> {
     let destination = link.destination?;
-    let target = local_target(destination)?;
-    let target_path = base_dir.join(target);
+    let target = path::local_target(destination)?;
+    let target_path = base_dir.join(target.as_ref());
     if target_path.exists() || target_path.with_extension("md").exists() {
         return None;
     }
@@ -72,31 +74,6 @@ fn local_base_dir(file_path: &Path) -> Option<&Path> {
         return None;
     }
     file_path.parent()
-}
-
-fn local_target(destination: &str) -> Option<&str> {
-    if destination.is_empty() || destination.starts_with('#') || destination.starts_with('/') {
-        return None;
-    }
-    if has_uri_scheme(destination) {
-        return None;
-    }
-    let path_without_fragment = destination.split('#').next().unwrap_or(destination);
-    let path_without_query = path_without_fragment
-        .split('?')
-        .next()
-        .unwrap_or(path_without_fragment);
-    (!path_without_query.is_empty()).then_some(path_without_query)
-}
-
-fn has_uri_scheme(destination: &str) -> bool {
-    let Some(colon) = destination.find(':') else {
-        return false;
-    };
-    let slash = destination.find('/').unwrap_or(destination.len());
-    let hash = destination.find('#').unwrap_or(destination.len());
-    let query = destination.find('?').unwrap_or(destination.len());
-    colon < slash && colon < hash && colon < query
 }
 
 #[cfg(test)]

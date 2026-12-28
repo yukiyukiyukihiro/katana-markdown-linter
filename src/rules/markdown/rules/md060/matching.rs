@@ -42,6 +42,7 @@ fn rows_have_same_pipe_positions<'a>(ctx: &DocumentContext<'a>, table: &TableBlo
     table
         .rows
         .iter()
+        .skip(1)
         .all(|row| pipe_positions(line_text(ctx, row)) == expected)
 }
 

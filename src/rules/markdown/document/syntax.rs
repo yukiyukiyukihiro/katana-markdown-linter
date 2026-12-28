@@ -25,6 +25,7 @@ pub(super) const COMMONMARK_OPTIONS: Options = Options::ENABLE_TABLES
 pub(super) struct SyntaxIndex {
     candidates: ParseCandidates,
     local_code_spans: OnceLock<Vec<InlineCodeSpan>>,
+    body_links: OnceLock<Vec<super::ResolvedLink>>,
     parsed: OnceLock<(ParsedSyntax, SemanticIndex)>,
     semantic: OnceLock<SemanticIndex>,
 }
@@ -34,6 +35,7 @@ impl SyntaxIndex {
         Self {
             candidates: ParseCandidates::scan(content),
             local_code_spans: OnceLock::new(),
+            body_links: OnceLock::new(),
             parsed: OnceLock::new(),
             semantic: OnceLock::new(),
         }
@@ -65,17 +67,17 @@ impl SyntaxIndex {
         }
     }
 
-    pub(super) fn resolved_link_at(
+    pub(super) fn resolved_links(
         &self,
         content: &str,
         lines: &[LineInfo<'_>],
-        offset: usize,
-    ) -> bool {
-        self.parsed(content, lines)
-            .0
-            .link_starts
-            .binary_search(&offset)
-            .is_ok()
+        body_start: usize,
+    ) -> &[super::ResolvedLink] {
+        if body_start == 0 {
+            return &self.parsed(content, lines).0.links;
+        }
+        self.body_links
+            .get_or_init(|| ParsedSyntax::body_links(content, body_start))
     }
 
     pub(super) fn html_spans(&self, content: &str, lines: &[LineInfo<'_>]) -> &[SourceRange] {

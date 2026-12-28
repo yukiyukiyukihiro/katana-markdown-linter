@@ -16,6 +16,7 @@ struct GoldenCase {
     source: String,
     expected: Vec<NormalizedDiagnostic>,
     expected_fixed_output: Option<String>,
+    options: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -57,13 +58,12 @@ fn deterministic_golden_diagnostics_match_locked_upstream_baseline() {
     let baseline = baseline();
     assert_eq!(baseline.schema_version, 1);
     assert!(!baseline.upstream_source.trim().is_empty());
-    let options = LintOptions::default();
     let deltas = known_deltas();
 
     for case in baseline.cases {
         let actual = normalize_for_rule(
             &case.rule_id,
-            MarkdownLinter::lint(&case.source, &options).expect("lint should run"),
+            MarkdownLinter::lint(&case.source, &case.lint_options()).expect("lint should run"),
         );
         let failure = compare_case(&case, &actual, &deltas);
         assert!(failure.is_none(), "{}", failure.unwrap_or_default());
@@ -72,17 +72,51 @@ fn deterministic_golden_diagnostics_match_locked_upstream_baseline() {
 
 #[test]
 fn deterministic_golden_fix_outputs_match_locked_upstream_baseline() {
-    let options = LintOptions::default();
     for case in baseline().cases {
-        let Some(expected) = case.expected_fixed_output else {
+        let options = case.lint_options();
+        let Some(expected) = case
+            .expected_fixed_output
+            .as_ref()
+            .or(case.options.as_ref().map(|_| &case.source))
+        else {
             continue;
         };
         let actual = MarkdownLinter::fix(&case.source, &options).expect("fix should run");
         assert_eq!(
-            actual.content, expected,
+            &actual.content, expected,
             "{} / {} fixed output differed",
             case.rule_id, case.fixture
         );
+        assert_eq!(
+            MarkdownLinter::fix(&actual.content, &options)
+                .unwrap()
+                .content,
+            actual.content,
+            "unstable fix for {}",
+            case.fixture
+        );
+    }
+}
+
+#[test]
+fn upstream_reference_and_table_examples_cover_both_outcomes() {
+    let baseline = baseline();
+    for id in ["MD052", "MD053", "MD054", "MD060"] {
+        let cases: Vec<_> = baseline
+            .cases
+            .iter()
+            .filter(|case| case.rule_id == id && case.options.is_some())
+            .collect();
+        assert!(cases.iter().any(|case| case.expected.is_empty()), "{id}");
+        assert!(cases.iter().any(|case| !case.expected.is_empty()), "{id}");
+        if id != "MD052" {
+            assert!(
+                cases
+                    .iter()
+                    .any(|case| case.expected_fixed_output.is_some()),
+                "{id}"
+            );
+        }
     }
 }
 
@@ -122,6 +156,7 @@ fn unknown_delta_failure_reports_rule_fixture_expected_and_actual() {
             fixable: false,
         }],
         expected_fixed_output: None,
+        options: None,
     };
     let deltas = KnownDeltaFile {
         schema_version: 1,
@@ -156,38 +191,6 @@ fn golden_cases_reference_fixture_matrix_rules() {
     }
 }
 
-fn normalize_for_rule(rule_id: &str, diagnostics: Vec<LintResult>) -> Vec<NormalizedDiagnostic> {
-    diagnostics
-        .into_iter()
-        .filter(|diagnostic| diagnostic.rule_id == rule_id)
-        .map(|diagnostic| NormalizedDiagnostic {
-            rule_id: diagnostic.rule_id,
-            line: diagnostic.line,
-            column: diagnostic.column,
-            end_line: diagnostic.end_line,
-            end_column: diagnostic.end_column,
-            fixable: diagnostic.fix.is_some(),
-        })
-        .collect()
-}
-
-fn compare_case(
-    case: &GoldenCase,
-    actual: &[NormalizedDiagnostic],
-    deltas: &KnownDeltaFile,
-) -> Option<String> {
-    if case.expected == actual {
-        return None;
-    }
-    if deltas
-        .deltas
-        .iter()
-        .any(|delta| delta.rule_id == case.rule_id && delta.fixture == case.fixture)
-    {
-        return None;
-    }
-    Some(format!(
-        "{} / {} golden delta: expected={:?} actual={:?}",
-        case.rule_id, case.fixture, case.expected, actual
-    ))
-}
+#[path = "upstream_golden_comparison/compare.rs"]
+mod compare;
+use compare::{compare_case, normalize_for_rule};

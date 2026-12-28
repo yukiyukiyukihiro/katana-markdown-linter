@@ -1,4 +1,5 @@
 use super::types::{DocumentContext, LineInfo, SourceRange, TableBlock, TableCell, TableRow};
+use crate::rules::markdown::inline::is_escaped;
 
 const MIN_DELIMITER_CELL_WIDTH: usize = 1;
 
@@ -73,7 +74,7 @@ fn parse_table_row<'a>(
         return None;
     }
     let leading_pipe = trimmed.starts_with('|');
-    let trailing_pipe = trimmed.ends_with('|') && !pipe_is_escaped(trimmed, trimmed.len() - 1);
+    let trailing_pipe = trimmed.ends_with('|') && !is_escaped(trimmed, trimmed.len() - 1);
     let safe_to_fix = !trimmed.contains("\\|") && !trimmed.contains('`');
     let (inner, inner_start) = table_inner(line, trimmed, leading_pipe, trailing_pipe);
     let cells = parse_table_cells(inner, inner_start);
@@ -115,7 +116,7 @@ fn parse_table_cells<'a>(inner: &'a str, inner_start: usize) -> Vec<TableCell<'a
     let mut cell_start = inner_start;
     let separators = inner
         .match_indices('|')
-        .filter_map(|(index, _)| (!pipe_is_escaped(inner, index)).then_some(index));
+        .filter_map(|(index, _)| (!is_escaped(inner, index)).then_some(index));
     let mut relative_start = 0;
     for end in separators.chain(std::iter::once(inner.len())) {
         let raw = &inner[relative_start..end];
@@ -133,16 +134,6 @@ fn parse_table_cells<'a>(inner: &'a str, inner_start: usize) -> Vec<TableCell<'a
         relative_start = end + 1;
     }
     cells
-}
-
-fn pipe_is_escaped(text: &str, index: usize) -> bool {
-    text.as_bytes()[..index]
-        .iter()
-        .rev()
-        .take_while(|byte| **byte == b'\\')
-        .count()
-        % 2
-        == 1
 }
 
 fn is_delimiter_cell(cell: &str) -> bool {

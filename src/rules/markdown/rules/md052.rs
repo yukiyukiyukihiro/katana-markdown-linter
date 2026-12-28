@@ -22,7 +22,7 @@ impl ConfiguredRule for ReferenceLinksImagesRule {
         let include_shortcut = settings.read("shortcut_syntax", false)?;
         let mut diagnostics = Vec::new();
         for link in ctx.inline_links() {
-            if !link.kind.is_reference() {
+            if !link.kind.is_reference() || link.full_range.start < ctx.body_start() {
                 continue;
             }
             let Some(label) = link.effective_label() else {

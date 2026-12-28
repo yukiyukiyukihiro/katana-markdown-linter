@@ -5,8 +5,14 @@ if [ "$#" -eq 0 ]; then
   set -- tests/fixtures/upstream-golden-corpus
 fi
 
-: "${KML_MARKDOWNLINT_ORACLE_CMD:=npx -y markdownlint-cli2@latest}"
+if [ -n "${KML_MARKDOWNLINT_ORACLE_CMD:-}" ]; then
+  # shellcheck disable=SC2086
+  $KML_MARKDOWNLINT_ORACLE_CMD "$@"
+  exit
+fi
 
-# Intentional word splitting lets callers pass a full command with arguments.
-# shellcheck disable=SC2086
-$KML_MARKDOWNLINT_ORACLE_CMD "$@"
+version="$(node -p 'require("./tests/fixtures/upstream-golden-baseline.json").oracle_version')"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+npm install --prefix "$scratch" --ignore-scripts --no-audit --no-fund "markdownlint@$version"
+node scripts/upstream/verify-oracle.mjs "$scratch"

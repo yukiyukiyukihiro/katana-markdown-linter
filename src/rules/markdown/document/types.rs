@@ -11,6 +11,22 @@ pub struct SourceRange {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::rules::markdown) enum LinkStyle {
+    Inline,
+    Full,
+    Collapsed,
+    Shortcut,
+    Autolink,
+    Email,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(in crate::rules::markdown) struct ResolvedLink {
+    pub range: SourceRange,
+    pub style: LinkStyle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::rules::markdown) struct ParsedEmphasisSpan {
     pub(in crate::rules::markdown) kind: InlineEmphasisKind,
     pub(in crate::rules::markdown) range: SourceRange,

@@ -1,6 +1,10 @@
 use super::types::{DocumentContext, SourceRange};
 
 impl DocumentContext<'_> {
+    pub(in crate::rules::markdown) fn body_start(&self) -> usize {
+        self.front_matter().map_or(0, |range| range.end)
+    }
+
     pub(in crate::rules::markdown) fn shared_quote_prefix(&self, line: usize) -> &str {
         let next = &self.lines()[line];
         let Some(blocks) = self.syntax().blocks(self.content, &self.lines) else {
@@ -15,8 +19,14 @@ impl DocumentContext<'_> {
     }
 
     pub(in crate::rules::markdown) fn resolved_link_at(&self, offset: usize) -> bool {
+        self.resolved_links()
+            .binary_search_by_key(&offset, |link| link.range.start)
+            .is_ok()
+    }
+
+    pub(in crate::rules::markdown) fn resolved_links(&self) -> &[super::ResolvedLink] {
         self.syntax()
-            .resolved_link_at(self.content, &self.lines, offset)
+            .resolved_links(self.content, &self.lines, self.body_start())
     }
 
     pub(crate) fn literal_content_at_eof(&self) -> bool {

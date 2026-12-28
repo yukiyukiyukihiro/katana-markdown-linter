@@ -108,9 +108,8 @@ fn collect_markdown_files(
         Box::new(move |entry| {
             match entry {
                 Ok(entry) => {
-                    let path = entry.into_path();
-                    if path.is_file() && is_markdown_file(&path) {
-                        let _ = tx.send(Ok(path));
+                    if is_markdown_entry(&entry) {
+                        let _ = tx.send(Ok(entry.into_path()));
                     }
                 }
                 Err(err) => {
@@ -128,6 +127,14 @@ fn collect_markdown_files(
         }
     }
     Ok(())
+}
+
+fn is_markdown_entry(entry: &ignore::DirEntry) -> bool {
+    is_markdown_file(entry.path())
+        && match entry.file_type() {
+            Some(kind) if !kind.is_symlink() => kind.is_file(),
+            _ => entry.path().is_file(),
+        }
 }
 
 fn directory_walker(
@@ -158,11 +165,9 @@ fn directory_walker(
 fn is_markdown_file(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .map(|extension| {
-            let extension = extension.to_ascii_lowercase();
-            extension == "md" || extension == "markdown"
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")
         })
-        .unwrap_or(false)
 }
 
 fn is_reserved_directory(path: &Path) -> bool {

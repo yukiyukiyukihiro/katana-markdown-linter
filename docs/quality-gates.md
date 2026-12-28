@@ -168,6 +168,12 @@ evidence.
 
 Run `just upstream-golden` before changing rule behavior or fix behavior. It is deterministic and does not require network access. Run `just upstream-golden-live` only when refreshing the upstream oracle or investigating compatibility drift.
 
+The live check installs the pinned markdownlint version and compares cases
+that specify rule options. It checks diagnostic ranges, fix availability,
+and the exact corrected text. It converts UTF-16 columns to UTF-8 byte offsets
+and groups MD060 diagnostics by table because KML replaces the entire table.
+Cases without options remain local regression tests for historical behavior.
+
 ## Failure Recovery
 
 - `just lint` fails: fix the Clippy warning or adjust the code so the warning is unnecessary.

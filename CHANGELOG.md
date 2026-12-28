@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.20.8
+
+- Check batches of Markdown files concurrently while keeping diagnostics and errors in path order. Fixes still run sequentially.
+- Respect all six MD054 link style options. Preserve titles, image markers and email destinations. Ignore YAML front matter when resolving references.
+- Align table delimiters using display widths and escaped pipes. Skip edits that cannot retain the alignment markers.
+- Resolve percent-encoded local paths with queries and fragments. Expand the markdownlint comparison suite and refresh Rust and workflow dependencies.
+
 ## v0.20.7
 
 - Preserve paragraph text, HTML examples and ignored comments when removing duplicate link definitions. Keep multiline titles attached to the right definition.
