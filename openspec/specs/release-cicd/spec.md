@@ -246,6 +246,63 @@ release verification は、GitHub Release asset 名の存在確認で pipe / ear
 - **THEN** system checks required archive and checksum names without `grep -q` over a here-string or equivalent early-exit pipe
 - **AND** system reports the missing asset name directly when an archive or checksum is absent
 
+### Requirement: release workflow SHALL build MCP wrapper binary artifacts for supported targets
+
+release workflow は、`kml-mcp` と `kml-mcp-remote` の target 別 binary archive を build しなければならない（SHALL）。
+
+#### Scenario: release builds MCP target matrix
+
+- **WHEN** release workflow が `vX.Y.Z` を公開する
+- **THEN** system は supported target ごとの `kml-mcp` と `kml-mcp-remote` binary を build する
+- **AND** `kml-mcp` は `mcp` feature、`kml-mcp-remote` は `mcp-remote` feature を有効にして build する
+- **AND** target ごとの build failure は release failure として扱う
+
+### Requirement: release workflow SHALL upload MCP wrapper binary artifacts with checksums
+
+release workflow は、MCP wrapper 用 binary archive と checksum を GitHub Release に添付しなければならない（SHALL）。
+
+#### Scenario: release uploads MCP assets
+
+- **WHEN** release workflow が GitHub Release を作成または更新する
+- **THEN** system は target ごとの `kml-mcp` archive と `kml-mcp-remote` archive を release asset として upload する
+- **AND** system は各 archive の `.sha256` file を release asset として upload する
+- **AND** existing release を更新する場合、system は同じ名前の MCP asset を安全に置き換える
+
+### Requirement: local and CI gates SHALL validate wrapper MCP entrypoints
+
+local と CI の release gate は、npm / bun / uv wrapper 経由の MCP entrypoint を検証しなければならない（SHALL）。
+
+#### Scenario: local release check runs wrapper MCP smoke
+
+- **WHEN** developer runs `just VERSION=vX.Y.Z release-check`
+- **THEN** system は current platform 用 MCP binary archive を build または利用する
+- **AND** system は npm、利用可能な場合は bun、uv wrapper の MCP smoke を実行する
+- **AND** 各 smoke は MCP JSON-RPC initialization と少なくとも1つの tool call を行う
+
+#### Scenario: release workflow runs wrapper MCP smoke
+
+- **WHEN** release workflow prepares wrapper publication
+- **THEN** system は npm package と PyPI metadata が `kml-mcp` / `kml-mcp-remote` entrypoint を公開することを検証する
+- **AND** system は wrapper MCP smoke が失敗した場合、registry publish 前に停止する
+
+### Requirement: release verification SHALL include MCP wrapper assets and entrypoints
+
+release verification は、公開後に MCP wrapper asset と wrapper entrypoint の利用可能性を確認しなければならない（SHALL）。
+
+#### Scenario: release verify checks MCP wrapper assets
+
+- **WHEN** developer runs `just VERSION=vX.Y.Z release-verify` after publication
+- **THEN** system は GitHub Release に target-specific `kml-mcp` / `kml-mcp-remote` archives と checksum files が存在することを検証する
+- **AND** system は current platform の `kml-mcp` archive を MCP stdio で smoke-test する
+- **AND** system は current platform の `kml-mcp-remote` archive を Streamable HTTP で smoke-test する
+
+#### Scenario: release verify checks registry wrapper entrypoints
+
+- **WHEN** npm and PyPI wrapper versions are published
+- **THEN** system は npm と PyPI の `kml-mcp` / `kml-mcp-remote` entrypoints を検証する
+- **AND** system は documented support に従い `npx`、`bunx`、または `uvx` wrapper smoke を実行する
+- **AND** missing MCP entrypoints are release verification failures
+
 ### Requirement: v0.19.6 dependency refresh evidence
 
 The v0.19.6 patch release SHALL refresh GitHub Actions and Rust dependencies against upstream stable versions, synchronize release metadata, and pass all existing release gates without reducing validation thresholds.

@@ -83,6 +83,6 @@
 - [x] D1 `kml` 既存 wrapper の起動互換性が保たれている
 - [x] D2 `kml-mcp` が `npx` / `bunx` / `uvx` 経由で MCP stdio tool call まで成功する
 - [x] D3 `kml-mcp-remote` が wrapper 経由で Streamable HTTP tool call まで成功する
-- [ ] D4 GitHub Release に `kml-mcp` / `kml-mcp-remote` target 別 archive と checksum が存在する
+- [x] D4 GitHub Release に `kml-mcp` / `kml-mcp-remote` target 別 archive と checksum が存在する（`tmp/markdown-accuracy/v0210/mcp193.json` に v0.19.3 の8 archive assetsと8 checksum assets、`tmp/markdown-accuracy/v0210/mcp193.log` に全16件のsha256と `exit=0` を記録）
 - [x] D5 npm / PyPI package metadata と README が MCP entrypoint を説明している
 - [x] D6 MCP workspace safety boundary と remote text-only boundary が wrapper 経由でも変わらない

@@ -97,6 +97,7 @@ npm wrapper package は、npm registry page 上で導入方法と thin wrapper �
 - **AND** README includes global install and `npx` examples for `katana-markdown-linter`
 - **AND** README states that the npm package is a thin launcher over GitHub Release binary archives
 - **AND** README lists supported platforms or points to the supported platform contract
+- **AND** README includes `npx` and `bunx` examples for `kml-mcp --workspace-root <path>`
 - **AND** README does not imply npm contains independent lint logic
 
 ### Requirement: npm wrapper package SHALL keep dependency surface minimal
@@ -109,6 +110,7 @@ npm wrapper package は、thin wrapper に不要な runtime dependency を追加
 - **THEN** package keeps runtime dependencies empty unless a specific dependency is justified by wrapper behavior
 - **AND** package metadata includes search and support fields such as `keywords`, `homepage`, and `bugs`
 - **AND** package keeps `bin.kml` pointing to the launcher script
+- **AND** package exposes `bin.kml-mcp` and `bin.kml-mcp-remote` pointing to their launcher scripts
 
 ### Requirement: PyPI wrapper package SHALL include registry-visible usage documentation
 
@@ -121,6 +123,7 @@ PyPI wrapper package は、PyPI project page 上で導入方法と thin wrapper 
 - **AND** README includes install and `uvx` examples for `katana-markdown-linter`
 - **AND** README states that the PyPI package is a thin launcher over GitHub Release binary archives
 - **AND** README lists supported platforms or points to the supported platform contract
+- **AND** README includes `uvx --from katana-markdown-linter==X.Y.Z kml-mcp --workspace-root <path>`
 - **AND** README does not imply Python contains independent lint logic
 
 ### Requirement: PyPI wrapper package SHALL keep dependency surface minimal
@@ -133,6 +136,7 @@ PyPI wrapper package は、thin wrapper に不要な runtime dependency を追�
 - **THEN** package keeps runtime dependencies empty unless a specific dependency is justified by wrapper behavior
 - **AND** package metadata includes search and support fields such as `keywords` and project URLs
 - **AND** package keeps the `kml` console script pointing to the launcher module
+- **AND** package exposes `kml-mcp` and `kml-mcp-remote` console scripts pointing to their launcher modules
 
 ### Requirement: Wrapper publication SHALL be gated by ownership and smoke tests
 
@@ -167,3 +171,39 @@ npm / PyPI wrapper は、download 済み `kml` binary cache を package version 
 - **THEN** wrapper does not reuse the older unversioned binary
 - **AND** wrapper installs or reuses a binary under a version-specific and target-specific cache path
 - **AND** `kml --version` returns the wrapper package version
+
+### Requirement: MCP server binary archives SHALL be published for wrapper entrypoints
+
+システムは、npm / PyPI wrapper が `kml-mcp` と `kml-mcp-remote` を Rust toolchain なしで起動できるよう、target 別 MCP server binary archive を publish しなければならない（SHALL）。
+
+#### Scenario: release uploads MCP binary archives
+
+- **WHEN** release workflow が `vX.Y.Z` を公開する
+- **THEN** system は supported target ごとの `kml-mcp` binary archive を作成する
+- **AND** system は supported target ごとの `kml-mcp-remote` binary archive を作成する
+- **AND** archive 名は `kml-mcp-vX.Y.Z-<target>.tar.gz` / `.zip` および `kml-mcp-remote-vX.Y.Z-<target>.tar.gz` / `.zip` になる
+- **AND** system は各 archive と隣接する `.sha256` file を GitHub Release に添付する
+
+#### Scenario: MCP archive smoke test runs protocol call
+
+- **WHEN** system が `kml-mcp` binary archive を展開する
+- **THEN** system は展開された `kml-mcp` または `kml-mcp.exe` を MCP stdio server として起動する
+- **AND** system は JSON-RPC `initialize`、`tools/list`、および text tool call を検証する
+
+#### Scenario: remote MCP archive smoke test runs HTTP call
+
+- **WHEN** system が `kml-mcp-remote` binary archive を展開する
+- **THEN** system は bearer token 付きで remote MCP server を起動する
+- **AND** system は Streamable HTTP endpoint で `initialize` と `tools/list` が成功することを検証する
+- **AND** remote `tools/list` は workspace file tools を公開しない
+
+### Requirement: wrappers SHALL cache binaries by executable role
+
+npm / PyPI wrapper は、download 済み binary cache を package version、target platform、executable role ごとに分離しなければならない（SHALL）。
+
+#### Scenario: wrapper installs CLI and MCP binaries
+
+- **WHEN** user が同じ wrapper version で `kml` と `kml-mcp` を実行する
+- **THEN** wrapper は `kml` と `kml-mcp` を別々の cache path に保存する
+- **AND** wrapper は `kml` cache を `kml-mcp` 実行に再利用しない
+- **AND** wrapper は `kml-mcp` cache を `kml` 実行に再利用しない
