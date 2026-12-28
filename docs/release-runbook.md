@@ -375,6 +375,22 @@ If workflow job names are changed, update branch protection in the same change. 
 - `just release` fails fast when the requested version already exists on crates.io.
 - Use `just VERSION=vX.Y.Z release-verify` to compare the local tag target, GitHub Release title and target, crates.io version, npm version, PyPI version, wrapper launch output, and Homebrew formula evidence after retry.
 
+### PyPI upload failed after the other packages shipped
+
+Check that the signed tag points to the public release and that PyPI has no
+files for the requested version. On `master`, use the recovery option alone.
+
+~~~bash
+gh workflow run release.yml --ref master -f version=vX.Y.Z -f recover_pypi_only=true
+~~~
+
+This run skips the binary builds, GitHub Release and other registries. The
+PyPI job compares the wrapper sources with the signed tag, requires an HTTP
+404 for that version and verifies the distributions before publishing.
+The publisher runs directly in the workflow so GitHub supplies the PyPA
+repository and action revision. Run `just VERSION=vX.Y.Z release-verify`
+after the upload.
+
 ### Accidental version was published
 
 Use the accidental release recovery plan before changing package metadata by

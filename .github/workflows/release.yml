@@ -6,6 +6,10 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
+      recover_pypi_only:
+        description: "Recover only the missing PyPI package from a signed public release on master"
+        type: boolean
+        default: false
       version:
         description: "Version to release, e.g. 0.1.0 or v0.1.0. Defaults to Cargo.toml version."
         required: false
@@ -42,7 +46,7 @@ env:
 jobs:
   binary-artifacts:
     if: >
-      github.event_name != 'pull_request' || (
+      (github.event_name == 'workflow_dispatch' && !inputs.recover_pypi_only) || (
         github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
@@ -55,12 +59,6 @@ jobs:
   release:
     name: Release
     needs: binary-artifacts
-    if: >
-      github.event_name != 'pull_request' || (
-        github.event.pull_request.merged == true &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        startsWith(github.event.pull_request.head.ref, 'release/v')
-      )
     runs-on: ubuntu-latest
     outputs:
       release_version: ${{ steps.version.outputs.version }}
@@ -115,10 +113,7 @@ jobs:
 
   release-cleanup:
     name: Release branch cleanup
-    needs:
-      - release
-      - publish-npm-wrapper
-      - publish-pypi-wrapper
+    needs: [release, publish-npm-wrapper, publish-pypi-wrapper]
     if: >
       needs.release.result == 'success' &&
       (
@@ -174,14 +169,16 @@ jobs:
     name: Publish PyPI wrapper
     needs: release
     if: >
-      (
-        github.event_name == 'pull_request' &&
-        github.event.pull_request.merged == true &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        startsWith(github.event.pull_request.head.ref, 'release/v')
-      ) || (
-        github.event_name == 'workflow_dispatch' &&
-        inputs.publish_pypi_wrapper == true
+      always() && !cancelled() && (
+        (needs.release.result == 'success' && (
+          (github.event_name == 'pull_request' && github.event.pull_request.merged == true &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           startsWith(github.event.pull_request.head.ref, 'release/v')) ||
+          (github.event_name == 'workflow_dispatch' && inputs.publish_pypi_wrapper == true)
+        )) ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' &&
+         inputs.recover_pypi_only && needs.release.result == 'skipped' &&
+         !inputs.publish_crate && !inputs.publish_npm_wrapper && !inputs.publish_pypi_wrapper)
       )
     runs-on: ubuntu-latest
     environment: pypi
@@ -193,5 +190,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-
+          fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/release-pypi
+      - name: Publish PyPI wrapper
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: wrappers/python/dist/

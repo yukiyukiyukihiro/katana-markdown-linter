@@ -43,6 +43,16 @@ def release_info(tag):
     return matches[0] if matches else None
 
 
+def created_draft(tag):
+    for delay in (0, 1, 2):
+        if delay:
+            time.sleep(delay)
+        info = release_info(tag)
+        if info is not None:
+            return info
+    raise ValueError("new release draft not visible after creation")
+
+
 def stage(data, directory, branch):
     target = data["target"]
     tag = target["version"]
@@ -52,7 +62,7 @@ def stage(data, directory, branch):
     if info is None:
         call("gh", "release", "create", tag, "--repo", REPO, "--draft", "--target",
              target["head"], "--title", tag, "--notes", "Staging verified Apple Silicon artifacts.")
-        info = release_info(tag)
+        info = created_draft(tag)
     require(info and info["draft"] is True and info["author"]["id"] == OWNER,
             "expected a maintainer release draft")
     require(info["target_commitish"] == target["head"], "draft targets another revision")
