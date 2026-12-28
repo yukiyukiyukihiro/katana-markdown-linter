@@ -13,19 +13,21 @@
 ## Local verification
 
 Six alternating pairs of runs on the same 80 files reduced the median
-from 5.829 ms to 3.772 ms. The strict benchmark passed all 20 cases.
+from 5.805 ms to 3.704 ms. The strict benchmark passed all 20 cases.
 Eight combinations of CLI flags and output formats matched the previous
 build byte for byte, including errors and exit status.
 
-The default suite passed 659 tests and the all-feature suite passed 674.
+The default suite passed 660 tests and the all-feature suite passed 675.
 The upstream drift test passed separately against markdownlint 92992da.
-All 38 new live comparisons matched markdownlint 0.42.2. Two renderers
+All 39 new live comparisons matched markdownlint 0.42.2. Two renderers
 confirmed unchanged HTML for the 71 edited CommonMark examples under the
 targeted configuration. Both configurations stabilized on all 652 examples.
 The 272 reviewed documents matched and dogfood found no diagnostics in
 63 files. Overall line coverage was 91.82%, with 778 uncovered lines in
 the blocking check against a limit of 881.
 
+Review added a regression case for URLs with intraword underscores. MD054
+now reports repeated URL labels independently of automatic edit safety.
 The release checks passed, including package installation. The VS Code
 extension activated with the v0.20.8 CLI in a separate short-path profile.
 

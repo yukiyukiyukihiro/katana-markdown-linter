@@ -79,6 +79,21 @@ fn autolinks_preserve_mailto_and_skip_ambiguous_expansions() {
 }
 
 #[test]
+fn repeated_url_diagnostics_are_independent_of_lossless_conversion() {
+    let opts = options(&["MD054"], &[("url_inline", "false")]);
+    let plain = "https://example.org/foo_bar_baz";
+    let input = format!("[{plain}]({plain})\n");
+    assert_stable(&input, &format!("<{plain}>\n"), &opts);
+    for url in ["https://example.org/_bar_/", "https://example.org/?q=&amp;"] {
+        let input = format!("[{url}]({url})\n");
+        let issues = MarkdownLinter::lint(&input, &opts).unwrap();
+        assert_eq!(issues.len(), 1, "{url}");
+        assert!(issues[0].fix.is_none(), "{url}");
+        assert_stable(&input, &input, &opts);
+    }
+}
+
+#[test]
 fn conflicting_style_preferences_do_not_propose_a_forbidden_target() {
     let opts = options(
         &["MD054"],

@@ -12,7 +12,9 @@ pub(super) fn suggest(
         return None;
     }
     match link.style {
-        LinkStyle::Inline if allowed.autolink => url_label(ctx, link).map(|url| format!("<{url}>")),
+        LinkStyle::Inline if allowed.autolink => url_label(ctx, link)
+            .filter(|url| plain_label(url))
+            .map(|url| format!("<{url}>")),
         LinkStyle::Autolink | LinkStyle::Email
             if allowed.inline && !ctx.content()[..link.range.start].ends_with('!') =>
         {
@@ -40,7 +42,7 @@ fn token<'ctx, 'a>(
 pub(super) fn url_label<'a>(ctx: &DocumentContext<'a>, link: ResolvedLink) -> Option<&'a str> {
     let token = token(ctx, link)?;
     let url = token.destination?;
-    if token.kind.is_image() || token.text? != url || !can_autolink(url) {
+    if token.kind.is_image() || token.text? != url || !is_absolute_url(url) {
         return None;
     }
     /* WHY: タイトル付きリンクを山括弧に置き換えるとタイトルが失われる。 */
@@ -53,7 +55,7 @@ pub(super) fn url_label<'a>(ctx: &DocumentContext<'a>, link: ResolvedLink) -> Op
         .then_some(url)
 }
 
-fn can_autolink(url: &str) -> bool {
+fn is_absolute_url(url: &str) -> bool {
     let Some((scheme, tail)) = url.split_once(':') else {
         return false;
     };
@@ -64,7 +66,7 @@ fn can_autolink(url: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
         && !tail.is_empty()
-        && plain_label(url)
+        && !url.contains(['<', '>'])
         && !url.chars().any(|ch| ch.is_control() || ch.is_whitespace())
 }
 
@@ -72,7 +74,15 @@ fn plain_label(label: &str) -> bool {
     /* WHY: インライン形式で再解釈される文字参照や強調記号を自動変換しない。 */
     !label.contains(['[', ']', '\\', '`', '*', '<', '>', '~'])
         && !(label.contains('&') && label.contains(';'))
-        && label.matches('_').count() < 2
+        && (label.matches('_').count() < 2 || underscores_inside_words(label))
+}
+
+fn underscores_inside_words(label: &str) -> bool {
+    /* WHY: 英数字に挟まれた下線は CommonMark の強調の開始にも終了にもならない。 */
+    label.match_indices('_').all(|(index, _)| {
+        label[..index].ends_with(char::is_alphanumeric)
+            && label[index + 1..].starts_with(char::is_alphanumeric)
+    })
 }
 
 fn expand_autolink(source: &str, style: LinkStyle) -> Option<String> {
@@ -116,8 +126,8 @@ fn expand_reference(
         return None;
     }
     let plain = text.strip_prefix('[').and_then(|s| s.strip_suffix(']'));
-    if !allowed.url_inline && allowed.autolink && plain == Some(target) && can_autolink(target) {
-        return Some(format!("<{target}>"));
+    if !allowed.url_inline && allowed.autolink && plain == Some(target) && is_absolute_url(target) {
+        return plain_label(target).then(|| format!("<{target}>"));
     }
     Some(format!("{text}({target})"))
 }
