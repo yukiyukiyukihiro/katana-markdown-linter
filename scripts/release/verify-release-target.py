@@ -9,6 +9,7 @@ import os
 import sys
 from pathlib import Path
 
+from editor_publication import check_target, vscode_published, zed_published
 from published_versions import StableVersion, latest_stable_version, release_line_error
 
 
@@ -56,17 +57,12 @@ def write_verification_state(version: str, blockers: list[str]) -> None:
     state = {
         "version": version,
         "editor_artifacts": {
-            "vscode": {"state": os.environ.get("PUBLISH_VSCODE_EXTENSION", "deferred")},
-            "zed": {"state": os.environ.get("PUBLISH_ZED_EXTENSION", "deferred")},
+            "vscode": {"state": "deferred"},
+            "zed": {"state": "deferred"},
         },
         "publish_blockers": blockers,
     }
-    allowed_editor_states = {"deferred", "published"}
-    editor_ok = all(
-        s["state"] in allowed_editor_states
-        for s in state["editor_artifacts"].values()
-    )
-    state["release_decision"] = "allow_release" if not blockers and editor_ok else "stop_release"
+    state["release_decision"] = "stop_release" if blockers else "allow_release"
     state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
     print(f"Verification state written to {state_path}")
 
@@ -78,6 +74,8 @@ def main() -> int:
         target = StableVersion.parse(args.target_version)
         latest = latest_stable_version(target, args)
         result = verify(target, latest)
+        if not result and not (args.latest_version or args.github_releases_json):
+            check_target(target.tag()[1:], {"vscode": vscode_published, "zed": zed_published})
         if result != 0:
             blockers.append(f"Release target sanity check failed for {target.tag()}")
     except (RuntimeError, ValueError, OSError) as error:

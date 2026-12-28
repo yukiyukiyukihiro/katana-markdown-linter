@@ -58,6 +58,19 @@ class FileLengthGateTests(unittest.TestCase):
             for name in ["openspec", "test.mts"]:
                 self.assertIn(f"{name}: File exceeds 200-line limit", result.stdout)
 
+    def test_workflow_over_200_lines_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            yaml = root / ".github/workflows/test.yml"
+            yaml.parent.mkdir(parents=True)
+            yaml.write_text("# step\n" * 201)
+            result = subprocess.run(
+                [sys.executable, str(Path(gate["__file__"]).resolve()), "--paths", ".github/workflows/test.yml"],
+                cwd=root, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("test.yml: File exceeds 200-line limit", result.stdout)
+
     def test_exactly_200_lines_passes(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "at_limit.py"

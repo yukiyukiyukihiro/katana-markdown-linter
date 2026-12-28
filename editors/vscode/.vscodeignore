@@ -1,11 +1,10 @@
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-!out/**
-node_modules/**
+.vscode/**
+.vscode-test/**
+tmp/**
+out/**
+!out/extension.js
 src/**
 tsconfig.json
 .vscodeignore
 .eslintrc.json
+eslint.config.mjs

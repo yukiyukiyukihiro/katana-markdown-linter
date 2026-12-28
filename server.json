@@ -8,13 +8,13 @@
     "source": "github",
     "id": "1218222437"
   },
-  "version": "0.20.8",
+  "version": "0.21.0",
   "websiteUrl": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/blob/master/docs/mcp-server.md",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.20.8/katana-markdown-linter-0.20.8.mcpb",
-      "version": "0.20.8",
+      "identifier": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.21.0/katana-markdown-linter-0.21.0.mcpb",
+      "version": "0.21.0",
       "transport": {
         "type": "stdio"
       }

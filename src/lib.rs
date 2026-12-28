@@ -19,7 +19,7 @@ pub use i18n::{
     I18nRuleDescriptionService, Locale, LocaleError, LocaleService, LocalizedDiagnostic,
     MessageCatalog,
 };
-pub use linter::{Error, MarkdownLinter, RuleCatalogService};
+pub use linter::{Error, LintSession, MarkdownLinter, RuleCatalogService};
 pub use types::{
     Fix, FixDetail, FixResult, FixSafety, LintOptions, LintResult, Range, RuleConfig, RuleMeta,
     Severity,

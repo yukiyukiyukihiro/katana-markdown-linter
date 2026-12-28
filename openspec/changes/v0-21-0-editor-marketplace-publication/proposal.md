@@ -24,7 +24,7 @@ VS Code / Zed 拡張は、editor 上で設定反映済みの診断・整形・�
 
 ## Impact
 
-- `.github/workflows/release.yml`
+- `.github/workflows/editor-publication.yml`（core release から独立して明示実行）
 - `just/release.just`
 - `scripts/release/**`
 - `docs/release-runbook.md`

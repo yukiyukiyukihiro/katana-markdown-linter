@@ -14,6 +14,7 @@ use walk::collect_markdown_files;
 #[derive(Debug, Clone)]
 pub(crate) struct Workspace {
     root: PathBuf,
+    pub(crate) checks: katana_markdown_linter::LintSession,
 }
 
 impl Workspace {
@@ -26,7 +27,10 @@ impl Workspace {
         let root = root
             .canonicalize()
             .map_err(|error| format!("failed to resolve workspace root: {error}"))?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            checks: Default::default(),
+        })
     }
 
     pub(crate) fn resolve_existing(&self, relative_path: &str) -> Result<PathBuf, String> {
@@ -54,8 +58,10 @@ impl Workspace {
         let path = self.resolve_existing(relative_path)?;
         let content = read_markdown_file(&path)?;
         let options = self.load_options(config_path)?;
-        let diagnostics =
-            MarkdownLinter::lint(&content, &options).map_err(|error| error.to_string())?;
+        let diagnostics = self
+            .checks
+            .lint(&content, &options)
+            .map_err(|error| error.to_string())?;
         Ok(FileLint { path, diagnostics })
     }
 
@@ -75,7 +81,9 @@ impl Workspace {
         let mut errors = Vec::new();
         for path in collect_markdown_files(&directory, respect_gitignore)? {
             match read_markdown_file(&path).and_then(|content| {
-                MarkdownLinter::lint(&content, &options).map_err(|error| error.to_string())
+                self.checks
+                    .lint(&content, &options)
+                    .map_err(|error| error.to_string())
             }) {
                 Ok(diagnostics) => files.push(FileLint { path, diagnostics }),
                 Err(message) => errors.push(FileError { path, message }),

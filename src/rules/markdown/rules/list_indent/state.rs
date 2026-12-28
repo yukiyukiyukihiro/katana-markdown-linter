@@ -1,7 +1,5 @@
 use crate::rules::markdown::helpers::RuleHelpers;
-use crate::rules::markdown::{
-    DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, OfficialRuleMeta,
-};
+use crate::rules::markdown::{DocumentContext, MarkdownDiagnostic, OfficialRuleMeta};
 
 #[derive(Default)]
 pub(super) struct ListParents {
@@ -89,23 +87,18 @@ fn indent_diagnostic(
         end_column: leading.saturating_add(1),
         replacement: " ".repeat(expected),
     };
-    MarkdownDiagnostic {
-        file: ctx.file_path().to_path_buf(),
-        severity: DiagnosticSeverity::Warning,
-        range: crate::rules::markdown::DiagnosticRange {
-            start_line: i + 1,
-            start_column: 1,
-            end_line: i + 1,
-            end_column: line.len().max(1),
-        },
-        message: format!(
+    RuleHelpers::line_diagnostic(
+        ctx.file_path(),
+        i,
+        line,
+        meta,
+        crate::rules::markdown::DiagnosticSeverity::Warning,
+        format!(
             "{} [Expected: {}, Actual: {}]",
             meta.description, expected, leading
         ),
-        rule_id: meta.code.to_string(),
-        official_meta: Some(meta.clone()),
-        fix_info: Some(fix),
-    }
+        Some(fix),
+    )
 }
 
 fn ordered_marker_width(trimmed: &str) -> usize {

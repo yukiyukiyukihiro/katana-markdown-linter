@@ -16,8 +16,11 @@ impl KmlMcpServer {
         request: CheckTextRequest,
     ) -> Result<Json<CheckTextResponse>, String> {
         let options = katana_markdown_linter::LintOptions::default();
-        let diagnostics =
-            MarkdownLinter::lint(&request.content, &options).map_err(|err| err.to_string())?;
+        let diagnostics = self
+            .workspace
+            .checks
+            .lint(&request.content, &options)
+            .map_err(|err| err.to_string())?;
         Ok(Json(CheckTextResponse::from_results(
             diagnostics,
             request_locale(request.locale.as_deref()),

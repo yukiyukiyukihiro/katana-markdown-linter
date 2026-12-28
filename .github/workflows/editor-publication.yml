@@ -1,0 +1,98 @@
+name: Editor publication
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_vscode_extension:
+        description: Publish the signed release's VS Code package
+        type: boolean
+        default: false
+      publish_zed_extension:
+        description: Verify the merged Zed registry contribution
+        type: boolean
+        default: false
+      zed_extension_publication_pr_url:
+        description: Merged zed-industries/extensions PR URL
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master' && (inputs.publish_vscode_extension || inputs.publish_zed_extension)
+    runs-on: ubuntu-latest
+    env:
+      PUBLISH_VSCODE_EXTENSION: ${{ inputs.publish_vscode_extension }}
+      PUBLISH_ZED_EXTENSION: ${{ inputs.publish_zed_extension }}
+      ZED_EXTENSION_PUBLICATION_PR_URL: ${{ inputs.zed_extension_publication_pr_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: wasm32-wasip2
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        with:
+          tool: just
+      - id: version
+        run: scripts/release/verify-version.sh
+      - name: Require a public signed release and matching editor sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.version.outputs.version }}"
+          scripts/release/verify-tag-verified.sh "$tag"
+          test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          git diff --exit-code "$tag" HEAD -- editors src Cargo.toml Cargo.lock
+      - name: Validate evidence and selected credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VSCE_PAT: ${{ inputs.publish_vscode_extension && secrets.VSCE_PAT || '' }}
+        run: just editor-publish-gate
+      - name: Reject existing VS Code version
+        if: inputs.publish_vscode_extension
+        run: python3 scripts/release/editor_publication.py vscode-target "${{ steps.version.outputs.version }}"
+      - name: Test editor integrations and build VSIX
+        run: xvfb-run -a just editor-extension-check
+      - name: Publish verified VSIX
+        if: inputs.publish_vscode_extension
+        working-directory: editors/vscode
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: ./node_modules/.bin/vsce publish --packagePath ../../target/vscode/katana-markdown-linter.vsix
+      - name: Check requested registry versions without republishing
+        if: always() && steps.version.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..10}; do
+            if python3 scripts/release/editor_publication.py channel "${{ steps.version.outputs.version }}"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 10 ] || [ "${{ job.status }}" != "success" ]; then exit 1; fi
+            sleep 20
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: editor-publication-evidence
+          path: |
+            target/release-verify/*/channel.json
+            target/vscode/*.vsix
+          if-no-files-found: error

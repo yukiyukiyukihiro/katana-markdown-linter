@@ -75,7 +75,27 @@ impl RuleHelpers {
         severity: DiagnosticSeverity,
         fix_info: Option<crate::rules::markdown::types::DiagnosticFix>,
     ) {
-        diagnostics.push(MarkdownDiagnostic {
+        diagnostics.push(Self::line_diagnostic(
+            file_path,
+            line_idx,
+            line,
+            meta,
+            severity,
+            meta.description.to_string(),
+            fix_info,
+        ));
+    }
+
+    pub(super) fn line_diagnostic(
+        file_path: &Path,
+        line_idx: usize,
+        line: &str,
+        meta: &OfficialRuleMeta,
+        severity: DiagnosticSeverity,
+        message: String,
+        fix_info: Option<crate::rules::markdown::types::DiagnosticFix>,
+    ) -> MarkdownDiagnostic {
+        MarkdownDiagnostic {
             file: file_path.to_path_buf(),
             severity,
             range: DiagnosticRange {
@@ -84,11 +104,11 @@ impl RuleHelpers {
                 end_line: line_idx + 1,
                 end_column: line.len().max(1),
             },
-            message: meta.description.to_string(),
+            message,
             rule_id: meta.code.to_string(),
             official_meta: Some(meta.clone()),
             fix_info,
-        });
+        }
     }
 
     /// Returns ATX heading level (1-6) for a line, or None if not a heading.

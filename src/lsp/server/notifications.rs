@@ -16,6 +16,7 @@ impl LspServer {
             }
             "textDocument/didOpen" => self.open_document(params),
             "textDocument/didChange" => self.change_document(params),
+            "textDocument/didClose" => self.close_document(params),
             "textDocument/didSave" => self.saved_document(params),
             "workspace/didChangeWatchedFiles" => self.watched_files_changed(params),
             _ => Ok(Vec::new()),
@@ -53,6 +54,16 @@ impl LspServer {
         let text = updated.ok_or("empty content changes")?;
         self.documents.insert(uri.to_string(), text.to_string());
         self.publish_diagnostics(uri)
+    }
+
+    fn close_document(&mut self, params: Value) -> Result<Vec<Value>, String> {
+        let uri = required_uri(&params)?;
+        self.documents.remove(uri);
+        self.checks.forget(&crate::lsp::LspUri::path(uri));
+        Ok(vec![super::LspProtocol::notification(
+            "textDocument/publishDiagnostics",
+            serde_json::json!({"uri":uri, "diagnostics":[]}),
+        )])
     }
 
     fn saved_document(&mut self, params: Value) -> Result<Vec<Value>, String> {

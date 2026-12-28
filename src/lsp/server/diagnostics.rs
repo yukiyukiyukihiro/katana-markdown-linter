@@ -9,7 +9,8 @@ impl LspServer {
         };
         match self.get_lint_options(uri) {
             Ok(options) => {
-                let payload = document::LspDocumentOps::diagnostics(uri, content, &options)?;
+                let payload =
+                    document::LspDocumentOps::diagnostics(&self.checks, uri, content, &options)?;
                 self.last_config_error = None;
                 Ok(vec![publish_notification(payload)])
             }

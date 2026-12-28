@@ -2,10 +2,18 @@
   "name": "vscode-katana-markdown-linter",
   "displayName": "KatanA Markdown Linter",
   "description": "VS Code extension for KatanA Markdown Linter (kml)",
-  "version": "0.20.8",
+  "version": "0.21.0",
   "publisher": "HiroyukiFuruno",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yukiyukiyukihiro/katana-markdown-linter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/issues"
+  },
   "engines": {
-    "vscode": "^1.91.0"
+    "vscode": "^1.150.0"
   },
   "categories": [
     "Linters",
@@ -51,15 +59,19 @@
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
     "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0",
-    "typescript-compiler": "npm:typescript@^7.1.2"
+    "typescript-compiler": "npm:typescript@^7.1.2",
+    "typescript-eslint": "^8.77.0"
   },
   "dependencies": {
     "vscode-languageclient": "^12.0.0"
   },
   "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.28"
+    },
     "eslint": {
       "minimatch": "^11.0.1"
     },

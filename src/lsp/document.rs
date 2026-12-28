@@ -2,7 +2,7 @@ use super::range::{lsp_range, selected_line_offsets};
 use super::LspUri;
 use crate::{
     fix::LineOffsetIndex, FixSafety, FormatOptions, LintOptions, LintResult, MarkdownFormatter,
-    MarkdownLinter, Range,
+    Range,
 };
 use serde_json::{json, Value};
 
@@ -14,13 +14,15 @@ pub(crate) struct LspDocumentOps;
 
 impl LspDocumentOps {
     pub(crate) fn diagnostics(
+        checks: &crate::LintSession,
         uri: &str,
         content: &str,
         options: &LintOptions,
     ) -> Result<Value, String> {
         let path = LspUri::path(uri);
         let positions = DiagnosticPositions::new(content);
-        let diagnostics = MarkdownLinter::lint_for_path(&path, content, options)
+        let diagnostics = checks
+            .check(&path, content, options)
             .map_err(|err| err.to_string())?
             .iter()
             .filter_map(|diagnostic| lsp_diagnostic(&positions, diagnostic))
@@ -74,13 +76,15 @@ impl LspDocumentOps {
     }
 
     pub(crate) fn code_actions(
+        checks: &crate::LintSession,
         uri: &str,
         content: &str,
         options: &LintOptions,
     ) -> Result<Value, String> {
         let path = LspUri::path(uri);
         let positions = DiagnosticPositions::new(content);
-        let diagnostics = MarkdownLinter::lint_for_path(&path, content, options)
+        let diagnostics = checks
+            .check(&path, content, options)
             .map_err(|err| err.to_string())?;
         let actions = diagnostics
             .iter()

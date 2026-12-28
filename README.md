@@ -60,6 +60,7 @@ specification baseline, shared syntax boundaries, and safe-fix verification.
 Use the crate directly when embedding linting into another Rust application.
 
 - `lint(content, options)`
+- `LintSession::default().lint(content, options)`
 - `fix(content, options)`
 - `available_rules()`
 - `localized_available_rules(language_code)`
@@ -75,6 +76,15 @@ Use the crate directly when embedding linting into another Rust application.
 - `MarkdownLintConfig`
 - `MarkdownLintConfig::schema()`
 - `MarkdownLintConfig::to_lint_options()`
+
+Keep one `LintSession` across repeated checks. A matching hash is verified
+against the original text and effective settings before diagnostics and fix
+suggestions are reused. A cache miss runs a full check. Entries are held in
+memory only, with a limit of 128 entries and an estimated 8 MiB payload.
+The language server drops a document's entries on close. Local MCP checks
+can reuse results within the session. Multi-file CLI checks can share results
+for identical inputs in the same directory. Separate CLI invocations start
+fresh, and file writes always use fresh checks.
 
 `available_rules()` returns canonical English metadata. For user-facing rule
 catalogs, call `localized_available_rules(language_code)`,
@@ -116,9 +126,9 @@ kml version
 Use `npx` for one-off runs:
 
 ~~~bash
-npx --yes katana-markdown-linter@0.20.8 check README.md
-npx --yes katana-markdown-linter@0.20.8 kml-mcp --workspace-root /absolute/path/to/workspace
-bunx --package katana-markdown-linter@0.20.8 kml-mcp --workspace-root /absolute/path/to/workspace
+npx --yes katana-markdown-linter@0.21.0 check README.md
+npx --yes katana-markdown-linter@0.21.0 kml-mcp --workspace-root /absolute/path/to/workspace
+bunx --package katana-markdown-linter@0.21.0 kml-mcp --workspace-root /absolute/path/to/workspace
 ~~~
 
 ### PyPI
@@ -137,8 +147,8 @@ Use `uvx` for one-off runs without installing the launcher into your active
 environment:
 
 ~~~bash
-uvx --from katana-markdown-linter==0.20.8 kml check README.md
-uvx --from katana-markdown-linter==0.20.8 kml-mcp --workspace-root /absolute/path/to/workspace
+uvx --from katana-markdown-linter==0.21.0 kml check README.md
+uvx --from katana-markdown-linter==0.21.0 kml-mcp --workspace-root /absolute/path/to/workspace
 ~~~
 
 ### GitHub Releases
@@ -147,10 +157,10 @@ Standalone `kml` archives are attached to GitHub Releases. Choose the archive
 that matches your Rust target triple:
 
 ~~~bash
-curl -LO https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.20.8/kml-v0.20.8-aarch64-apple-darwin.tar.gz
-curl -LO https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.20.8/kml-v0.20.8-aarch64-apple-darwin.tar.gz.sha256
-shasum -a 256 -c kml-v0.20.8-aarch64-apple-darwin.tar.gz.sha256
-tar -xzf kml-v0.20.8-aarch64-apple-darwin.tar.gz
+curl -LO https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.21.0/kml-v0.21.0-aarch64-apple-darwin.tar.gz
+curl -LO https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.21.0/kml-v0.21.0-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c kml-v0.21.0-aarch64-apple-darwin.tar.gz.sha256
+tar -xzf kml-v0.21.0-aarch64-apple-darwin.tar.gz
 ~~~
 
 ### Homebrew
@@ -163,26 +173,25 @@ brew install yukiyukiyukihiro/katana/kml
 
 ### VS Code
 
-Install the **KatanA Markdown Linter** extension from the VS Code Marketplace
-or sideload the local package. The extension acts as a thin wrapper around
+To try **KatanA Markdown Linter** before Marketplace publication, load the
+extension from this repository. The extension acts as a thin wrapper around
 the `kml lsp` server and verifies version compatibility on startup.
 
 ~~~bash
-# Sideload for MVP testing
+# Run the local extension
 cd editors/vscode
-npm install
+npm ci
 npm run compile
 code --extensionDevelopmentPath=$PWD
 ~~~
 
 ### Zed
 
-Install the **KatanA Markdown Linter** extension from the Zed extension registry
-or sideload from the repository. The extension registers `kml lsp` as a
+Until [Zed registration](docs/release-readiness/zed-registration.md) is complete,
+load **KatanA Markdown Linter** from this repository. The extension registers `kml lsp` as a
 Markdown language server and supports custom binary paths.
 
 ~~~bash
-# Sideload for MVP testing
 # Use the "zed: install dev extension" action in Zed
 # and select the 'editors/zed' directory.
 ~~~
@@ -193,8 +202,8 @@ Use the repository action to run `kml` in CI without writing install steps:
 
 ~~~yaml
 - uses: actions/checkout@v7
-- uses: yukiyukiyukihiro/katana-markdown-linter@v0.20.8
-  with: { version: "0.20.8", command: check, paths: "README.md\ndocs", config: .markdownlint.json }
+- uses: yukiyukiyukihiro/katana-markdown-linter@v0.21.0
+  with: { version: "0.21.0", command: check, paths: "README.md\ndocs", config: .markdownlint.json }
 ~~~
 
 Pin the action tag and `version` together for reproducible runs. The action
@@ -447,9 +456,9 @@ After `v0.19.3`, the npm and PyPI wrappers can launch the same stdio server
 without a Rust toolchain:
 
 ~~~bash
-npx --yes katana-markdown-linter@0.20.8 kml-mcp --workspace-root /absolute/path/to/workspace
-bunx --package katana-markdown-linter@0.20.8 kml-mcp --workspace-root /absolute/path/to/workspace
-uvx --from katana-markdown-linter==0.20.8 kml-mcp --workspace-root /absolute/path/to/workspace
+npx --yes katana-markdown-linter@0.21.0 kml-mcp --workspace-root /absolute/path/to/workspace
+bunx --package katana-markdown-linter@0.21.0 kml-mcp --workspace-root /absolute/path/to/workspace
+uvx --from katana-markdown-linter==0.21.0 kml-mcp --workspace-root /absolute/path/to/workspace
 ~~~
 
 The server exposes text, config, rule metadata, and workspace-safe file tools:
@@ -484,9 +493,9 @@ Wrapper entrypoints are available for self-hosted remote MCP as well:
 
 ~~~bash
 KML_MCP_REMOTE_TOKEN=change-me \
-  npx --yes --package katana-markdown-linter@0.20.8 kml-mcp-remote
+  npx --yes --package katana-markdown-linter@0.21.0 kml-mcp-remote
 KML_MCP_REMOTE_TOKEN=change-me \
-  uvx --from katana-markdown-linter==0.20.8 kml-mcp-remote
+  uvx --from katana-markdown-linter==0.21.0 kml-mcp-remote
 ~~~
 
 Run `just mcp-remote-smoke` to verify bearer authentication, text-only tool
@@ -500,7 +509,7 @@ commands and workspace settings stay the same.
 Build the bundle and exercise the bundled `kml-mcp` binary before publication:
 
 ~~~bash
-just VERSION=v0.20.8 mcpb-smoke
+just VERSION=v0.21.0 mcpb-smoke
 ~~~
 
 See [MCP server documentation](docs/mcp-server.md), the
