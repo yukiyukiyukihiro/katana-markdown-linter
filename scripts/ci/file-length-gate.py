@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -20,6 +21,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--all", action="store_true", help="Inspect all tracked and new implementation files")
+    scope.add_argument("--workflows", action="store_true", help="Inspect new or changed workflow programs")
     scope.add_argument("--staged", action="store_true", help="Inspect changes in the Git index")
     scope.add_argument("--paths", nargs="*", help="Explicit files to inspect")
     scope.add_argument("--base-ref", help="Git ref used to find changed files")
@@ -39,8 +41,25 @@ def git_paths(base_ref: str | None) -> list[Path]:
     return sorted(paths)
 
 
+def workflow_files() -> list[Path]:
+    event_file = os.environ.get("GITHUB_EVENT_PATH")
+    if event_file:
+        event = json.loads(Path(event_file).read_text(encoding="utf-8"))
+        base = event.get("pull_request", {}).get("base", {}).get("sha") or event.get("before")
+    else:
+        base = None
+    files = git_paths(base)
+    return [p for p in files if is_workflow(p) and p.is_file() and not p.is_symlink()]
+
+
+def is_workflow(path: Path) -> bool:
+    return path.parent == Path(".github/workflows") and path.suffix in {".yml", ".yaml"}
+
+
 def implementation_paths(args: argparse.Namespace) -> list[Path]:
     base_ref = args.base_ref or os.environ.get("BASE_SHA") or os.environ.get("GITHUB_BASE_REF")
+    if args.workflows:
+        return workflow_files()
     if args.staged:
         data = subprocess.check_output([
             "git", "diff", "--cached", "--raw", "-z", "--no-renames", "--diff-filter=AMT", "--",
@@ -48,14 +67,14 @@ def implementation_paths(args: argparse.Namespace) -> list[Path]:
         fields = data.split(b"\0")[:-1]
         paths = [Path(os.fsdecode(name)) for metadata, name in zip(fields[::2], fields[1::2])
                  if metadata.split()[1].startswith(b"100")]
-        return [path for path in paths if implementation(path)]
+        return [path for path in paths if implementation(path) or is_workflow(path)]
     if args.all:
         files = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
         paths = [Path(os.fsdecode(name)) for name in files.split(b"\0") if name]
     else:
         paths = [Path(path) for path in args.paths] if args.paths is not None else git_paths(base_ref)
     return [path for path in paths if path.is_file() and not path.is_symlink()
-            and implementation(path)]
+            and (implementation(path) or (args.paths is not None and is_workflow(path)))]
 
 
 def implementation(path: Path) -> bool:

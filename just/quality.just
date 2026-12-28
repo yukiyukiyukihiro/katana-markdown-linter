@@ -27,8 +27,9 @@ ast-lint:
     cargo test -j {{JOBS}} --test ast_linter -- --nocapture
 
 file-length-gate:
-    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py scripts/test_mcp_identity.py
+    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py scripts/test_mcp_identity.py scripts/test_editor_registries.py scripts/test_editor_publication.py scripts/test_editor_workflow.py
     {{RTK_CMD}}python3 scripts/ci/file-length-gate.py --all
+    {{RTK_CMD}}python3 scripts/ci/file-length-gate.py --workflows
 
 # Run upstream markdownlint default-branch drift gate (requires KML_UPSTREAM_MARKDOWNLINT_DOC_DIR)
 upstream-drift:

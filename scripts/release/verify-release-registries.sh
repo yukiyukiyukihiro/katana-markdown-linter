@@ -72,32 +72,6 @@ smoke_pypi_mcp_wrapper() {
     --command uvx --from "${PACKAGE}==${VERSION_BARE}" kml-mcp-remote
 }
 
-verify_vscode_extension() {
-  if [[ "${PUBLISH_VSCODE_EXTENSION:-false}" == "true" ]]; then
-    if curl -sSfL "https://marketplace.visualstudio.com/items?itemName=HiroyukiFuruno.vscode-katana-markdown-linter" > /dev/null 2>&1; then
-      echo "vscode_extension_status=published"
-    else
-      echo "VS Code extension publication check failed: extension not found in marketplace." >&2
-      exit 1
-    fi
-  else
-    echo "vscode_extension_status=deferred"
-  fi
-}
-
-verify_zed_extension() {
-  if [[ "${PUBLISH_ZED_EXTENSION:-false}" == "true" ]]; then
-    if curl -sSfL "https://extensions.zed.dev/extensions/katana-markdown-linter" > /dev/null 2>&1; then
-      echo "zed_extension_status=published"
-    else
-      echo "Zed extension publication check failed: extension not found in registry." >&2
-      exit 1
-    fi
-  else
-    echo "zed_extension_status=deferred"
-  fi
-}
-
 verify_consistency_with_state() {
   state_path="target/release-verify-state.json"
   if [[ ! -f "${state_path}" ]]; then

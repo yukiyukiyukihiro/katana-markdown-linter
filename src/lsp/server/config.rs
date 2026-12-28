@@ -46,3 +46,16 @@ pub(super) fn text_document_uri(params: &Value) -> Option<&str> {
         .and_then(|document| document.get("uri"))
         .and_then(Value::as_str)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::is_config_file;
+
+    #[test]
+    fn config_file_detection_requires_an_exact_filename() {
+        assert!(is_config_file("file:///workspace/.markdownlint.json"));
+        assert!(is_config_file("file:///workspace/.markdownlint.jsonc"));
+        assert!(!is_config_file("file:///workspace/.markdownlint.json.bak"));
+        assert!(!is_config_file("file:///workspace/.markdownlint.jsonc.tmp"));
+    }
+}

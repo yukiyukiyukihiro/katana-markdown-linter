@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.21.0
+
+- Reuse in-memory diagnostics for identical Markdown with matching effective settings. Any change triggers a full check.
+- Prepare VS Code and Zed extensions for marketplace distribution. Verify editor releases separately from CLI packages.
+- Handle local file URIs consistently in the language server and preserve list indentation diagnostic ranges.
+
 ## v0.20.8
 
 - Check batches of Markdown files concurrently while keeping diagnostics and errors in path order. Fixes still run sequentially.

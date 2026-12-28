@@ -14,6 +14,8 @@
 
 ## Release workflow
 
+`.github/workflows/editor-publication.yml` を手動で実行する。署名付きタグ・公開済みの本体・一致するソースを照合し、VS Code は展開した VSIX で実動作を検証する。Zed 公式の AI policy により、人間が指定コミットでの実機テスト・登録申請を行う。各チャネルの記録と両ストアの完了検査を区別し、片方だけでは完了扱いにしない。
+
 - editor marketplace publish は明示 input / env が有効な場合だけ実行する。
 - VS Code publish は `VSCE_PAT` secret がない場合に fail fast する。
 - Zed publish は upstream registry PR URL がない、または未mergeの場合に fail fast する。

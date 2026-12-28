@@ -233,7 +233,7 @@ Use these trusted publisher settings:
 
 ## Editor Extension Publication
 
-Editor extensions for VS Code and Zed are thin wrappers around `kml linter`. They follow the same versioning as the core linter but may have independent publication schedules.
+Editor extensions for VS Code and Zed are thin wrappers around `kml lsp`. They follow the same versioning as the core linter but may have independent publication schedules.
 
 ### Marketplace Prerequisites
 
@@ -249,12 +249,52 @@ When publication is enabled, the following metadata must be exactly as specified
 Keep these conditions true before publishing an editor extension:
 
 - `just editor-extension-check` passes for both `editors/vscode` and `editors/zed`.
-- `just editor-publish-gate` confirms whether publication is enabled or deferred and verifies the above metadata. Local checks always defer publication.
-- Release verification (`just release-verify`) reports `published` or `deferred` status based on `PUBLISH_VSCODE_EXTENSION` and `PUBLISH_ZED_EXTENSION` flags.
+- `just editor-publish-gate` verifies metadata, completed capability tasks and final dogfood evidence.
+- Use a display or `xvfb-run -a` on headless Linux. The VS Code test loads the extracted VSIX and starts the local server.
+- Run `just VERSION=vX.Y.Z release-target-check` before publishing. It rejects existing Marketplace and Zed versions. Save the successful `target/release-verify-state.json` before dispatching the editor workflow.
 
-**Stop Route:** If any of the above prerequisites are not met when publication is enabled, the release process will exit with an error. Fix the metadata or disable publication before proceeding.
+### Editor publication and recovery
 
-If an extension publication is deferred, it will not block the core linter release. However, once enabled, publication must succeed before the release can be considered complete.
+A merged release PR publishes the core packages only. With both flags off,
+verification records both editors as `deferred`. Check the signed release,
+then dispatch the [editor workflow](../.github/workflows/editor-publication.yml)
+on master. The checkout must match the tag's editor and server sources.
+
+~~~bash
+gh workflow run editor-publication.yml --ref master -f publish_vscode_extension=true
+~~~
+
+The workflow checks the Marketplace for the exact version, runs the extension
+tests, then uses `vsce publish --packagePath` with the repository secret
+`VSCE_PAT`. If the secret is missing or authentication fails, verify the
+token's Marketplace publish access and the publisher account. For publisher
+or package metadata errors, compare the table above and the signed release
+version with the manifest and lockfile. Rebuild changed content in a new
+release. See [Microsoft's publishing guide](https://code.visualstudio.com/api/working-with-extensions/publishing-extension).
+
+Follow the [Zed submission instructions](release-readiness/zed-registration.md).
+A human submits the registration and tests the exact submodule commit.
+After merge, dispatch the workflow with `publish_zed_extension=true` and
+`zed_extension_publication_pr_url` set to the official merged PR URL.
+The workflow checks the PR, repository, tag commit, path and version.
+Zed requires no additional repository secret.
+
+The workflow saves per-channel evidence in `channel.json`. Check both
+registries together using the original successful preflight state and the
+official PR URL in `ZED_EXTENSION_PUBLICATION_PR_URL`.
+
+~~~bash
+PUBLISH_VSCODE_EXTENSION=true PUBLISH_ZED_EXTENSION=true \
+ZED_EXTENSION_PUBLICATION_PR_URL="$ZED_EXTENSION_PUBLICATION_PR_URL" \
+just VERSION=vX.Y.Z release-verify
+~~~
+
+Inspect `target/release-verify/vX.Y.Z/editors.json` for each version, URL,
+command, time and outcome. A missing version, invalid PR or partial
+publication fails combined verification. If the upload succeeded but the
+version has yet to propagate, repeat verification only. Retry an upload
+only after confirming that the exact version is absent and its contents
+are unchanged. Never rerun the core release to repair an editor upload.
 
 The PyPI project name must match `wrappers/python/pyproject.toml`. Change the
 wrapper metadata first if the package name is changed before publication.

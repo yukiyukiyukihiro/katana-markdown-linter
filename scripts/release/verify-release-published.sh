@@ -35,9 +35,8 @@ smoke_npm_wrapper
 smoke_npm_mcp_wrapper
 smoke_pypi_wrapper
 smoke_pypi_mcp_wrapper
-verify_vscode_extension
-verify_zed_extension
 verify_homebrew_formula
+python3 "${SCRIPT_DIR}/editor_publication.py" verify "${VERSION_BARE}"
 
 echo "tag_target=${local_target}"
 echo "github_release_title=${release_title}"
