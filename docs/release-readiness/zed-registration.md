@@ -29,6 +29,7 @@ The submission must describe these values exactly:
 | --- | --- |
 | Extension ID | `katana-markdown-linter` |
 | Version | `0.21.0` |
+| Release commit on master | [caa953951a4960573c41065bafbd3c7c11d3f622](https://github.com/yukiyukiyukihiro/katana-markdown-linter/commit/caa953951a4960573c41065bafbd3c7c11d3f622) |
 | Public repository | <https://github.com/yukiyukiyukihiro/katana-markdown-linter> |
 | Repository subdirectory | `editors/zed` |
 | Zed registry submodule | `extensions/katana-markdown-linter` |

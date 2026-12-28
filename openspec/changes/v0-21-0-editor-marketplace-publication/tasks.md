@@ -71,10 +71,18 @@
 
 - [Issue #181](https://github.com/yukiyukiyukihiro/katana-markdown-linter/issues/181) tracks this release and the independent in-memory check work.
 - [Editor validation](../../../docs/release-readiness/v0.21.0-editor-validation.md) records the VSIX and adapter checks. The [runbook](../../../docs/release-runbook.md#editor-publication-and-recovery) covers dispatch, failure handling and verification.
-- Both Marketplace history and the Zed registry were checked before release. Neither listed the target. The repository secret name was present. Its ability to publish requires a real dispatch.
+- Both Marketplace history and the Zed registry were checked before release. Neither listed the target. The repository secret was present. The first manual dispatch identified an expired credential.
 - Local release preflight passed on macOS. The locked all-feature suite passed 688 tests. The upstream drift check passed separately at 92992da. All 39 live markdownlint 0.42.2 examples matched.
 - Overall line coverage was 91.84%. The blocking check counted 786 uncovered lines against an 881-line limit. The editor and release script suite includes 43 Python tests. All 272 document answers matched. Dogfood found no diagnostics in 58 files.
 - The single-channel job verifies only the requested registry. Combined verification rejects a partial publication. The [Zed submission](../../../docs/release-readiness/zed-registration.md) requires the maintainer to perform the editor test and submit the change personally.
+
+## Publication
+
+- [PR #182](https://github.com/yukiyukiyukihiro/katana-markdown-linter/pull/182) merged after review with no unresolved findings. [Preflight](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52221671754), [PR CI](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52221671794) and [master CI](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52222793747) passed.
+- The [release run](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52222793943) published [v0.21.0](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.0). The tag signature is verified. The release and tag point to `caa953951a4960573c41065bafbd3c7c11d3f622`. All 30 asset digests and 14 checksum files matched.
+- On 2026-12-28 UTC, `just VERSION=v0.21.0 release-target-check` and `just VERSION=v0.21.0 release-verify` passed with editor flags off. The tests retrieved [crates.io](https://crates.io/crates/katana-markdown-linter/0.21.0), [npm](https://www.npmjs.com/package/katana-markdown-linter/v/0.21.0), [PyPI](https://pypi.org/project/katana-markdown-linter/0.21.0/) and both Homebrew formulae. The published [MCP Registry metadata](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.yukiyukiyukihiro%2Fkml/versions/0.21.0) identified the same bundle digest as GitHub.
+- The [VS Code dispatch](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52226027363) passed the packaged extension tests, then failed during upload because the token had expired. Verification at 04:43:36 UTC reported no matching version. Refresh the repository credential and verify absence before retrying that channel only.
+- Zed registration requires the maintainer's manual Zed test and submission. Verify both registries before archiving this change.
 
 ## 品質評価スコア
 
@@ -82,7 +90,7 @@
 | --- | --- | --- |
 | 実装と回帰 | 40 | 40 |
 | リリース前検証 | 30 | 30 |
-| レビュー、CI と本体公開 | 10 | 0 |
+| レビュー、CI と本体公開 | 10 | 10 |
 | VS Code 公開 | 10 | 0 |
 | Zed 公開と両ストア検証 | 10 | 0 |
-| 合計 | 100 | 70 |
+| 合計 | 100 | 80 |

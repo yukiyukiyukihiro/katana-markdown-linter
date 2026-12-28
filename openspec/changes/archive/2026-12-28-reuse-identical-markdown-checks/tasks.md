@@ -17,3 +17,21 @@ Two configurations each produced identical output when comparing 652
 CommonMark examples checked separately with a batch containing two copies
 of every example. Both second fix passes made zero changes. The strict
 benchmark suite passed, including 4.243 ms for 80 small files.
+
+## Publication
+
+[PR #182](https://github.com/yukiyukiyukihiro/katana-markdown-linter/pull/182)
+merged into master after review and four successful checks.
+[Release v0.21.0](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.0)
+contains the session implementation. Both the signed tag and GitHub Release
+point to caa953951a4960573c41065bafbd3c7c11d3f622. Core package verification
+passed. The independent editor registrations are tracked separately.
+
+## 品質評価スコア
+
+| 項目 | 最大 | 現在 |
+| --- | --- | --- |
+| 実装と回帰 | 40 | 40 |
+| リリース前検証 | 30 | 30 |
+| レビュー、CI と本体公開 | 30 | 30 |
+| 合計 | 100 | 100 |
