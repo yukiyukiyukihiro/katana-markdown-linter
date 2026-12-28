@@ -78,7 +78,8 @@ def implementation_paths(args: argparse.Namespace) -> list[Path]:
 
 
 def implementation(path: Path) -> bool:
-    return (path.suffix in IMPLEMENTATION_SUFFIXES or path.name in {"Justfile", "Makefile"}
+    return (is_workflow(path) or (path.parts[:2] == (".github", "actions") and path.name in ("action.yml", "action.yaml"))
+            or path.suffix in IMPLEMENTATION_SUFFIXES or path.name in {"Justfile", "Makefile"}
             or ".githooks" in path.parts or (not path.suffix and "scripts" in path.parts))
 
 

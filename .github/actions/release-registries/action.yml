@@ -1,0 +1,38 @@
+name: release-registries
+description: KML release registries
+runs:
+  using: composite
+  steps:
+      - name: Publish MCP Registry metadata
+        if: >
+          (
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.merged == true &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'release/v')
+          ) || (
+            github.event_name == 'workflow_dispatch' &&
+            (
+              github.event.inputs.publish_crate == 'true' ||
+              (
+                github.event.inputs.publish_npm_wrapper != 'true' &&
+                github.event.inputs.publish_pypi_wrapper != 'true'
+              )
+            )
+          )
+        shell: bash
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar -xz -f - mcp-publisher
+          ./mcp-publisher login github-oidc
+          set +e
+          publish_output="$(./mcp-publisher publish "target/mcpb/server.json" 2>&1)"
+          publish_status="$?"
+          set -e
+          printf '%s\n' "$publish_output"
+          if [[ "$publish_status" -ne 0 ]]; then
+            if grep -q "cannot publish duplicate version" <<<"$publish_output"; then
+              echo "MCP Registry metadata is already published for this version; continuing."
+            else
+              exit "$publish_status"
+            fi
+          fi

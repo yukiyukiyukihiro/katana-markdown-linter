@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn ast_linter_upstream_drift_gate_is_wired_to_just_and_release_workflows() {
     let quality_just = read_workspace_file("just/quality.just");
-    let release = read_workspace_file(".github/workflows/release.yml");
+    let release = release_surface();
     let preflight = read_workspace_file(".github/workflows/release-preflight.yml");
     let upstream_drift = read_workspace_file("src/upstream/drift.rs");
     let required = [
@@ -57,7 +57,7 @@ fn ast_linter_upstream_drift_gate_is_wired_to_just_and_release_workflows() {
 fn ast_linter_release_workflow_requires_github_verified_signed_tag() {
     let justfile = read_workspace_file("Justfile");
     let release_just = read_workspace_file("just/release.just");
-    let workflow = read_workspace_file(".github/workflows/release.yml");
+    let workflow = release_surface();
     let verifier = read_workspace_file("scripts/release/verify-tag-verified.sh");
     let tag_guard = read_workspace_file("scripts/release/assert-tag-safe.sh");
     let required = [

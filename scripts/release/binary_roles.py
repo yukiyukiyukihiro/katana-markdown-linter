@@ -89,8 +89,6 @@ def detect_target() -> str:
     machine = platform.machine().lower()
     if system == "Linux" and machine in {"x86_64", "amd64"}:
         return "x86_64-unknown-linux-gnu"
-    if system == "Darwin" and machine in {"x86_64", "amd64"}:
-        return "x86_64-apple-darwin"
     if system == "Darwin" and machine in {"arm64", "aarch64"}:
         return "aarch64-apple-darwin"
     if system == "Windows" and machine in {"amd64", "x86_64"}:

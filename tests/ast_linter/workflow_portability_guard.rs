@@ -1,12 +1,11 @@
 #[path = "workflow_portability_guard/delivery.rs"]
 mod delivery;
-use std::path::PathBuf;
 
 #[test]
 fn ci_workflows_keep_windows_and_cache_strategy_explicit() {
     let guard = WorkflowPortabilityGuard::new();
 
-    assert_no_violations("workflow-portability", guard.violations());
+    super::assert_no_violations("workflow-portability", guard.violations());
 }
 
 struct WorkflowPortabilityGuard {
@@ -15,6 +14,7 @@ struct WorkflowPortabilityGuard {
     dependabot: String,
     preflight: String,
     release: String,
+    release_binaries: String,
     homebrew_formula: String,
     homebrew_tap_updater: String,
     release_verifier: String,
@@ -27,7 +27,8 @@ impl WorkflowPortabilityGuard {
             attributes: read_workspace_file(".gitattributes"),
             dependabot: read_workspace_file(".github/dependabot.yml"),
             preflight: read_workspace_file(".github/workflows/release-preflight.yml"),
-            release: read_workspace_file(".github/workflows/release.yml"),
+            release: super::release_surface(),
+            release_binaries: read_workspace_file(".github/workflows/release-binaries.yml"),
             homebrew_formula: read_workspace_file("scripts/release/homebrew_formula.py"),
             homebrew_tap_updater: read_workspace_file("scripts/release/update_homebrew_tap.py"),
             release_verifier: read_release_verifier_surface(),
@@ -47,8 +48,7 @@ impl WorkflowPortabilityGuard {
     }
 
     fn require_ci_windows_matrix(&self, violations: &mut Vec<String>) {
-        // All three operating systems must retain their full matrix checks.
-        for platform in ["macos-latest", "windows-latest", "ubuntu-latest"] {
+        for platform in ["windows-latest", "ubuntu-latest"] {
             require_contains(
                 violations,
                 ".github/workflows/test-and-build.yml",
@@ -56,6 +56,41 @@ impl WorkflowPortabilityGuard {
                 platform,
             );
         }
+        require_absent(
+            violations,
+            ".github/workflows/test-and-build.yml",
+            &self.ci,
+            "matrix.os == 'macos-latest'",
+        );
+        for required in [
+            "Test and Build (macos-latest)",
+            "runs-on: ubuntu-latest",
+            "python3 -B scripts/ci/mac_evidence.py verify",
+        ] {
+            require_contains(
+                violations,
+                ".github/workflows/test-and-build.yml",
+                &self.ci,
+                required,
+            );
+        }
+        for required in [
+            "target: x86_64-unknown-linux-gnu",
+            "target: x86_64-pc-windows-msvc",
+        ] {
+            require_contains(
+                violations,
+                ".github/workflows/release-binaries.yml",
+                &self.release_binaries,
+                required,
+            );
+        }
+        require_absent(
+            violations,
+            ".github/workflows/release-binaries.yml",
+            &self.release_binaries,
+            "macos-15-intel",
+        );
         require_contains(
             violations,
             ".github/workflows/test-and-build.yml",
@@ -139,7 +174,8 @@ fn require_absent(violations: &mut Vec<String>, path: &str, content: &str, forbi
 }
 
 fn read_workspace_file(path: &str) -> String {
-    std::fs::read_to_string(workspace_root().join(path)).expect("workspace file should be readable")
+    std::fs::read_to_string(super::workspace_root().join(path))
+        .expect("workspace file should be readable")
 }
 
 fn read_release_verifier_surface() -> String {
@@ -151,20 +187,4 @@ fn read_release_verifier_surface() -> String {
         read_workspace_file("scripts/release/verify-release-homebrew.sh"),
     ]
     .join("\n")
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-fn assert_no_violations(name: &str, violations: Vec<String>) {
-    if violations.is_empty() {
-        return;
-    }
-
-    panic!(
-        "{name} failed with {} violation(s):\n{}",
-        violations.len(),
-        violations.join("\n")
-    );
 }

@@ -1,0 +1,131 @@
+name: release-assets
+description: KML release assets
+runs:
+  using: composite
+  steps:
+      - name: Package crate
+        id: package
+        shell: bash
+        run: scripts/release/package-crate.sh "${{ env.KML_BARE }}"
+
+      - name: Package MCPB
+        id: mcpb
+        shell: bash
+        run: |
+          just VERSION="${{ env.KML_TAG }}" mcp-server-json
+          mcpb_path="target/mcpb/katana-markdown-linter-${{ env.KML_BARE }}.mcpb"
+          mcpb_checksum_path="${mcpb_path}.sha256"
+          {
+            echo "mcpb_path=${mcpb_path}"
+            echo "mcpb_checksum_path=${mcpb_checksum_path}"
+            echo "server_json_path=target/mcpb/server.json"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download binary artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: binary-*
+          path: target/binary
+          merge-multiple: true
+
+      - name: Recheck local Apple Silicon artifacts after download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: python3 -B scripts/ci/mac_evidence.py verify-assets "${{ env.KML_TAG }}"
+
+      - name: Install uv
+        shell: bash
+        run: python3 -m pip install --upgrade uv
+
+      - name: Wrapper MCP smoke
+        shell: bash
+        run: scripts/release/smoke-wrappers.sh "${{ env.KML_TAG }}" target/binary
+
+      - name: Generate Homebrew formula
+        shell: bash
+        run: |
+          python3 scripts/release/homebrew_formula.py generate \
+            --version "${{ env.KML_TAG }}" \
+            --formula-name kml \
+            --output target/homebrew/kml.rb
+          python3 scripts/release/homebrew_formula.py check \
+            --version "${{ env.KML_TAG }}" \
+            --formula-name kml \
+            --output target/homebrew/kml.rb
+          python3 scripts/release/homebrew_formula.py generate \
+            --version "${{ env.KML_TAG }}" \
+            --formula-name "kml@${{ env.KML_BARE }}" \
+            --output "target/homebrew/kml@${{ env.KML_BARE }}.rb"
+          python3 scripts/release/homebrew_formula.py check \
+            --version "${{ env.KML_TAG }}" \
+            --formula-name "kml@${{ env.KML_BARE }}" \
+            --output "target/homebrew/kml@${{ env.KML_BARE }}.rb"
+
+      - name: Build release notes
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            notes_version="${{ env.KML_CARGO_VERSION }}"
+          else
+            notes_version="${{ env.KML_BARE }}"
+          fi
+
+          scripts/release/release-notes.sh "$notes_version" > RELEASE_NOTES.md
+
+      - name: Create or update GitHub Release
+        if: >
+          (
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.merged == true &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'release/v')
+          ) ||
+          github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ env.KML_TAG }}
+          PACKAGE_PATH: ${{ steps.package.outputs.package_path }}
+          CHECKSUM_PATH: ${{ steps.package.outputs.checksum_path }}
+          MCPB_PATH: ${{ steps.mcpb.outputs.mcpb_path }}
+          MCPB_CHECKSUM_PATH: ${{ steps.mcpb.outputs.mcpb_checksum_path }}
+          SERVER_JSON_PATH: ${{ steps.mcpb.outputs.server_json_path }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          tag_target="$(git rev-list -n 1 "$TAG")"
+          schema_asset="markdownlint.schema.${TAG}.json"
+          cp "schema/markdownlint.schema.json" "$schema_asset"
+          binary_assets=(
+            target/binary/kml-"${TAG}"-*.tar.gz
+            target/binary/kml-"${TAG}"-*.tar.gz.sha256
+            target/binary/kml-"${TAG}"-*.zip
+            target/binary/kml-"${TAG}"-*.zip.sha256
+            target/binary/kml-mcp-"${TAG}"-*.tar.gz
+            target/binary/kml-mcp-"${TAG}"-*.tar.gz.sha256
+            target/binary/kml-mcp-"${TAG}"-*.zip
+            target/binary/kml-mcp-"${TAG}"-*.zip.sha256
+            target/binary/kml-mcp-remote-"${TAG}"-*.tar.gz
+            target/binary/kml-mcp-remote-"${TAG}"-*.tar.gz.sha256
+            target/binary/kml-mcp-remote-"${TAG}"-*.zip
+            target/binary/kml-mcp-remote-"${TAG}"-*.zip.sha256
+          )
+          if [[ "${#binary_assets[@]}" -ne 18 ]]; then
+            echo "Expected 18 binary assets, found ${#binary_assets[@]}." >&2
+            printf '%s\n' "${binary_assets[@]}" >&2
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "$TAG" \
+              --notes-file RELEASE_NOTES.md \
+              --target "$tag_target"
+            gh release upload "$TAG" "$PACKAGE_PATH" "$CHECKSUM_PATH" "$MCPB_PATH" "$MCPB_CHECKSUM_PATH" "$SERVER_JSON_PATH" "$schema_asset" "${binary_assets[@]}" --clobber
+            gh release edit "$TAG" --draft=false
+          else
+            gh release create "$TAG" "$PACKAGE_PATH" "$CHECKSUM_PATH" "$MCPB_PATH" "$MCPB_CHECKSUM_PATH" "$SERVER_JSON_PATH" "$schema_asset" "${binary_assets[@]}" \
+              --verify-tag \
+              --target "$tag_target" \
+              --title "$TAG" \
+              --notes-file RELEASE_NOTES.md
+          fi

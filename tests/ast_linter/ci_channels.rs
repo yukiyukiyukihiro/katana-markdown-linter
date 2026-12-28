@@ -53,7 +53,7 @@ fn ast_linter_github_action_channel_is_wired() {
     let release_just = read_workspace_file("just/release.just");
     let workflow = read_workspace_file(".github/workflows/test-and-build.yml");
     let preflight = read_workspace_file(".github/workflows/release-preflight.yml");
-    let release = read_workspace_file(".github/workflows/release.yml");
+    let release = release_surface();
     let install = read_workspace_file("scripts/action/install-kml.sh");
     let runner = read_workspace_file("scripts/action/run-kml.sh");
     let required = [

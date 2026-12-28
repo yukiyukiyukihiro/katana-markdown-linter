@@ -109,7 +109,7 @@ metadata are tested before publication.
 
 Branch protection for `master` requires all four checks.
 
-- `Test and Build (macos-latest)` -> `.github/workflows/test-and-build.yml`, `cargo check --workspace --locked`, `just fmt-check`, `just lint`, `just ast-lint`, `cargo test --workspace --locked`, `just dogfood`, and `just public-confidence`
+- `Test and Build (macos-latest)` retains its required status name. Ubuntu verifies the owner's [Apple Silicon results](release-runbook.md#apple-silicon-evidence) for the exact signed PR head, base and checked-out tree. Run `just macos-evidence PR_NUMBER` locally and submit its receipt before marking the Draft ready.
 - `Test and Build (ubuntu-latest)` -> `.github/workflows/test-and-build.yml`, same checks plus `just action-smoke`, `just mcp-stdio-smoke`, `just mcp-remote-smoke`, and `just coverage`
 - `Test and Build (windows-latest)` -> `.github/workflows/test-and-build.yml`, `cargo check --workspace --locked`, `cargo fmt --all -- --check`, and `cargo test --workspace --locked`
 - `preflight` runs `.github/workflows/release-preflight.yml` and requires `just coverage-blocking` for code changes.

@@ -7,7 +7,6 @@ verify_homebrew_formula() {
   mkdir -p "${formula_dist_dir}" "$(dirname "${formula_path}")"
   for target in \
     x86_64-unknown-linux-gnu \
-    x86_64-apple-darwin \
     aarch64-apple-darwin; do
     archive="kml-${TAG}-${target}.tar.gz"
     gh release download "${TAG}" \

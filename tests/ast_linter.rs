@@ -1,3 +1,6 @@
+#[path = "support/release_workflow.rs"]
+mod release_workflow;
+use release_workflow::release_surface;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
