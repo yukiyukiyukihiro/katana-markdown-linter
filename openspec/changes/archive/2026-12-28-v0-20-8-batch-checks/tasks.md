@@ -7,8 +7,8 @@
 
 ## 2. Publication
 
-- [ ] 2.1 Complete draft and self review, reconcile feedback, verify CI and merge verified commits.
-- [ ] 2.2 Verify release assets, registry publication, wrappers, formulas and MCP metadata.
+- [x] 2.1 Complete draft and self review, reconcile feedback, verify CI and merge verified commits.
+- [x] 2.2 Verify release assets, registry publication, wrappers, formulas and MCP metadata.
 
 ## Local verification
 
@@ -31,11 +31,32 @@ now reports repeated URL labels independently of automatic edit safety.
 The release checks passed, including package installation. The VS Code
 extension activated with the v0.20.8 CLI in a separate short-path profile.
 
+## Publication
+
+[PR #179](https://github.com/yukiyukiyukihiro/katana-markdown-linter/pull/179)
+resolved the MD054 review finding in `251b701`. The second review reported
+no findings. The four required checks passed and GitHub verified all five
+commits. The tag for [v0.20.8](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.20.8)
+points to merge commit `2705117`.
+
+The [release workflow](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52198614706)
+published 30 assets. All digests and 14 checksum files matched. The twelve
+archives contained the expected executables, and the schema matched the
+repository. The MCP Registry entry matched the published bundle.
+`release-verify` confirmed version 0.20.8 on crates.io, npm and PyPI,
+tested the CLI and MCP wrappers, and matched both Homebrew formulas.
+VS Code and Zed marketplace publication remains deferred.
+
+## Follow-up
+
+Expand comparisons with markdownlint to the remaining rules without
+recorded examples. Keep checking both diagnostics and fixed text.
+
 ## 品質評価スコア
 
 | 項目 | 最大 | 現在 |
 | --- | --- | --- |
 | 実装と回帰 | 40 | 40 |
 | リリース前検証 | 30 | 30 |
-| レビュー、CI と公開 | 30 | 0 |
-| 合計 | 100 | 70 |
+| レビュー、CI と公開 | 30 | 30 |
+| 合計 | 100 | 100 |
