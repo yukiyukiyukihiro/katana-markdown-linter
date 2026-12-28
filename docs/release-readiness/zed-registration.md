@@ -42,6 +42,24 @@ The repository manifest currently declares ID `katana-markdown-linter`, version
 `0.21.1`, and the public repository URL. Its Markdown language server is named
 `kml` and launches the `kml` executable with the `lsp` argument.
 
+When selecting a specific executable, include both the path and the
+language server argument in the project's `.zed/settings.json`. Zed 1.33.0
+launches the binary without arguments when only the path is set. Reload
+the workspace after changing these settings.
+
+~~~json
+{
+  "lsp": {
+    "kml": {
+      "binary": {
+        "path": "/absolute/path/to/kml",
+        "arguments": ["lsp"]
+      }
+    }
+  }
+}
+~~~
+
 ## Independent submission procedure
 
 1. Read the official prerequisites, contribution guide, and AI policy. Confirm
