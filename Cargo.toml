@@ -1,6 +1,6 @@
 [package]
 name = "katana-markdown-linter"
-version = "0.21.1"
+version = "0.21.2"
 
 edition = "2021"
 license = "MIT"
@@ -64,7 +64,7 @@ axum = { version = "0.8", optional = true, default-features = false, features = 
 glob = "0.3"
 ignore = "0.4"
 regex = "1"
-rmcp = { version = "3.17.0", optional = true, default-features = false, features = ["macros", "server", "transport-io"] }
+rmcp = { version = "3.17.1", optional = true, default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 percent-encoding = "2.3"
@@ -76,5 +76,5 @@ url = "2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 
 [dev-dependencies]
-katana-ast-lint = "0.7.0"
+katana-ast-lint = "0.7.1"
 tempfile = "3.27.0"

@@ -29,8 +29,8 @@ checked-out commit matches the signed tag. Use the following values.
 | Field | Value |
 | --- | --- |
 | Extension ID | `katana-markdown-linter` |
-| Version | `0.21.1` |
-| Release revision | Commit referenced by the verified [v0.21.1 tag](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.1) |
+| Version | `0.21.2` |
+| Release revision | Commit referenced by the verified [v0.21.2 tag](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.2) |
 | Public repository | <https://github.com/yukiyukiyukihiro/katana-markdown-linter> |
 | Repository subdirectory | `editors/zed` |
 | Zed registry submodule | `extensions/katana-markdown-linter` |
@@ -39,7 +39,7 @@ checked-out commit matches the signed tag. Use the following values.
 | Language server command | `kml lsp` |
 
 The repository manifest currently declares ID `katana-markdown-linter`, version
-`0.21.1`, and the public repository URL. Its Markdown language server is named
+`0.21.2`, and the public repository URL. Its Markdown language server is named
 `kml` and launches the `kml` executable with the `lsp` argument.
 
 When selecting a specific executable, include both the path and the
@@ -69,7 +69,7 @@ the workspace after changing these settings.
    `zed: install dev extension` action and select `editors/zed`. This is the
    official local-development flow. It does not publish anything.
 3. Start Zed manually at the exact commit that will be submitted for
-   `v0.21.1`. Open Markdown files and exercise diagnostics, formatting, and safe
+   `v0.21.2`. Open Markdown files and exercise diagnostics, formatting, and safe
    fixes through the `kml lsp` integration. Record the observed result and any
    issue for the maintainer's review notes.
 4. Run the repository's unit and CLI checks, including the `kml lsp` command,
@@ -77,11 +77,11 @@ the workspace after changing these settings.
 5. Following the official publishing guide, prepare a personal submission to
    `zed-industries/extensions` that adds the HTTPS submodule at
    `extensions/katana-markdown-linter` and adds the matching top-level
-   `extensions.toml` entry with `path = "editors/zed"` and `version = "0.21.1"`.
+   `extensions.toml` entry with `path = "editors/zed"` and `version = "0.21.2"`.
    Use the official issue template only when the maintainers' process requires
    an issue. Write the submission in your own words.
 6. After maintainers merge the PR, verify the published registry entry and
-   repeat the manual Zed startup test using the merged `v0.21.1` commit. Keep
+   repeat the manual Zed startup test using the merged `v0.21.2` commit. Keep
    the merge commit, registry entry, verification date, and test result as
    release evidence.
 

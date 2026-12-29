@@ -2,7 +2,7 @@
   "name": "vscode-katana-markdown-linter",
   "displayName": "KatanA Markdown Linter",
   "description": "VS Code extension for KatanA Markdown Linter (kml)",
-  "version": "0.21.1",
+  "version": "0.21.2",
   "publisher": "HiroyukiFuruno",
   "license": "MIT",
   "repository": {
@@ -63,7 +63,7 @@
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "typescript-compiler": "npm:typescript@^7.1.2",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.79.0"
   },
   "dependencies": {
     "vscode-languageclient": "^12.0.0"

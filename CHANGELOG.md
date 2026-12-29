@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.21.2
+
+- Update the MCP runtime, editor tooling and build dependencies.
+- Use the same coverage tool version for local development and release checks.
+
 ## v0.21.1
 
 - Count Unicode characters in reference labels and handle multiline labels up to the CommonMark limit of 999 characters.
