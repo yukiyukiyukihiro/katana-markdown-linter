@@ -5,7 +5,17 @@ import { execFileSync } from 'node:child_process';
 import { runTests } from '@vscode/test-electron';
 
 async function main(): Promise<void> {
-    const temporaryRoot = await mkdtemp(path.join(tmpdir(), 'kml-v-'));
+    // macOS のソケット名は103バイトまで。検証用の深い TMPDIR では VS Code が起動できない。
+    const parent = process.platform === 'darwin' ? '/tmp' : tmpdir();
+    const temporaryRoot = await mkdtemp(path.join(parent, 'kml-v-'));
+    try {
+        await runExtensionTests(temporaryRoot);
+    } finally {
+        await rm(temporaryRoot, { recursive: true, force: true });
+    }
+}
+
+async function runExtensionTests(temporaryRoot: string): Promise<void> {
     const workspace = path.join(temporaryRoot, 'workspace');
     const data = path.join(temporaryRoot, 'profile');
     await mkdir(workspace, { recursive: true });
@@ -30,20 +40,16 @@ async function main(): Promise<void> {
     console.log(`kml=${kml} version=${version} extension=${extensionDir}`);
     process.env.PATH = `${path.dirname(kml)}${path.delimiter}${process.env.PATH || ''}`;
     process.env.TMPDIR = temporaryRoot;
-    try {
-        await runTests({
-            version: 'stable',
-            extensionDevelopmentPath: extensionDir,
-            extensionTestsPath: path.resolve(__dirname, 'suite/index'),
-            launchArgs: [
-                '--disable-extensions', '--disable-gpu', '--disable-telemetry',
-                '--user-data-dir=' + data, '--extensions-dir=' + path.join(temporaryRoot, 'extensions'),
-                workspace
-            ]
-        });
-    } finally {
-        await rm(temporaryRoot, { recursive: true, force: true });
-    }
+    await runTests({
+        version: 'stable',
+        extensionDevelopmentPath: extensionDir,
+        extensionTestsPath: path.resolve(__dirname, 'suite/index'),
+        launchArgs: [
+            '--disable-extensions', '--disable-gpu', '--disable-telemetry',
+            '--user-data-dir=' + data, '--extensions-dir=' + path.join(temporaryRoot, 'extensions'),
+            workspace
+        ]
+    });
 }
 
 main().catch((error: unknown) => {

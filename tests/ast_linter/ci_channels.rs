@@ -119,16 +119,20 @@ fn coverage_failures_block_ci_and_publication() {
     let editor = read_workspace_file(".github/workflows/editor-publication.yml");
     let release = read_workspace_file("just/release.just");
     let gate = read_workspace_file("scripts/ci/release-coverage.sh");
+    let setup = read_workspace_file("just/setup.just");
     let preflight = read_workspace_file(".github/workflows/release-preflight.yml");
     assert!(preflight.contains("just coverage-blocking"));
     assert!(release.contains("release-tag: coverage-blocking"));
     for workflow in [&checks, &editor, &preflight] {
-        assert!(workflow.contains("cargo-llvm-cov@0.9.1"));
+        assert!(workflow.contains("cargo-llvm-cov@0.9.4"));
         assert!(workflow.contains("llvm-tools-preview"));
     }
     assert!(checks.contains("run: just coverage"));
     assert!(!checks.contains("continue-on-error: true"));
     assert!(editor.contains("run: just coverage-blocking"));
     assert!(release.contains("scripts/ci/release-coverage.sh"));
+    assert!(setup.contains("init: install-coverage-tool"));
+    assert!(setup.contains("cargo install --locked cargo-llvm-cov --version 0.9.4"));
+    assert!(gate.contains("just install-coverage-tool"));
     assert!(gate.contains("just coverage-blocking"));
 }
