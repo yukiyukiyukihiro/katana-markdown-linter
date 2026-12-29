@@ -320,3 +320,13 @@ The v0.19.6 patch release SHALL refresh GitHub Actions and Rust dependencies aga
 - **WHEN** the current upstream specifies nullable headings with a null default
 - **THEN** KML accepts omitted/null headings as no restriction and treats an explicit empty array as forbidding headings
 - **AND** config validation, generated schema, metadata and runtime agree, other array properties retain their null rejection, and the existing strict upstream drift gate passes
+
+### Requirement: Development and release checks SHALL install the same coverage tool
+
+The local development bootstrap and the release coverage script SHALL invoke a single version-pinned coverage installer.
+
+#### Scenario: Updating the coverage tool
+
+- **WHEN** the pinned version in the shared installation recipe changes
+- **THEN** both the development bootstrap and release coverage checks use the updated version
+- **AND** both default and all-feature checks still require complete line and function coverage
