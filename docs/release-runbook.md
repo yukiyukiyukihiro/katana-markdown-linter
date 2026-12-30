@@ -275,13 +275,27 @@ on master. The checkout must match the tag's editor and server sources.
 gh workflow run editor-publication.yml --ref master -f publish_vscode_extension=true
 ~~~
 
-The workflow checks the Marketplace for the exact version, runs the extension
-tests, then uses `vsce publish --packagePath` with the repository secret
-`VSCE_PAT`. If the secret is missing or authentication fails, verify the
-token's Marketplace publish access and the publisher account. For publisher
-or package metadata errors, compare the table above and the signed release
-version with the manifest and lockfile. Rebuild changed content in a new
-release. See [Microsoft's publishing guide](https://code.visualstudio.com/api/working-with-extensions/publishing-extension).
+The workflow checks for duplicates and runs both extension suites. Only the
+`marketplace` job can request an OIDC token. It checks the downloaded VSIX
+against the SHA-256 from the test job, rechecks the version on every upload
+attempt and runs `vsce publish --oidc --packagePath`. The job uses the locked
+version of `@vscode/vsce`. No Marketplace PAT is required.
+
+To test authentication without sending a VSIX to the Marketplace, run the
+following command with both publication flags off.
+
+~~~bash
+gh workflow run editor-publication.yml --ref master -f verify_vscode_identity=true
+~~~
+
+If authentication fails, check the [Trusted Publishing policy](https://aka.ms/vsm/trustedpublishing)
+for publisher `HiroyukiFuruno`. Match owner `yukiyukiyukihiro`, repository
+`katana-markdown-linter`, workflow `editor-publication.yml` and environment
+`vscode-marketplace`. Only the `master` branch may deploy to this environment.
+Keep the test and registry verification jobs read-only. When updating
+`@vscode/vsce`, verify that the identity check can still load its OIDC helper.
+For metadata errors, compare the publisher, name and signed release version
+with the manifest and lockfile. Rebuild changed content in a new release.
 
 Follow the [Zed submission instructions](release-readiness/zed-registration.md).
 A human submits the registration and tests the exact submodule commit.

@@ -54,10 +54,10 @@ def gate(version, env):
     validate_metadata(version)
     require_evidence(CAPABILITY.read_text(encoding="utf-8"), DOGFOOD.read_text(encoding="utf-8"))
     if enabled["vscode"]:
-        if not env.get("VSCE_PAT"):
-            raise ValueError("Configure the VSCE_PAT repository secret with Marketplace publish access")
-        if env.get("GITHUB_ACTIONS") != "true":
-            raise ValueError("VS Code publication requires the editor publication workflow")
+        workflow = "yukiyukiyukihiro/katana-markdown-linter/.github/workflows/editor-publication.yml@refs/heads/master"
+        if (env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+                or env.get("GITHUB_WORKFLOW_REF") != workflow):
+            raise ValueError("VS Code publication requires a manual editor-publication.yml dispatch on master")
     if enabled["zed"]:
         verify_zed_pr(env.get(PR_URL, ""), version)
     for name, active in enabled.items():

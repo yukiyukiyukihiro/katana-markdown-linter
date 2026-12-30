@@ -7,6 +7,10 @@ on:
         description: Publish the signed release's VS Code package
         type: boolean
         default: false
+      verify_vscode_identity:
+        description: Test Marketplace authentication without uploading or publishing
+        type: boolean
+        default: false
       publish_zed_extension:
         description: Verify the merged Zed registry contribution
         type: boolean
@@ -24,9 +28,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/master' && (inputs.publish_vscode_extension || inputs.publish_zed_extension)
+  prepare:
+    if: github.ref == 'refs/heads/master' && (inputs.publish_vscode_extension || inputs.publish_zed_extension || inputs.verify_vscode_identity)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      digest: ${{ steps.package.outputs.digest }}
     env:
       PUBLISH_VSCODE_EXTENSION: ${{ inputs.publish_vscode_extension }}
       PUBLISH_ZED_EXTENSION: ${{ inputs.publish_zed_extension }}
@@ -51,6 +58,9 @@ jobs:
       - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: just,cargo-llvm-cov@0.9.4
+      - name: Reject ambiguous requests
+        if: inputs.verify_vscode_identity && (inputs.publish_vscode_extension || inputs.publish_zed_extension)
+        run: exit 1
       - id: version
         run: scripts/release/verify-version.sh
       - name: Require a public signed release and matching editor sources
@@ -63,39 +73,108 @@ jobs:
           git diff --exit-code "$tag" HEAD -- editors src Cargo.toml Cargo.lock
       - name: Require full Rust line coverage
         run: just coverage-blocking
-      - name: Validate evidence and selected credentials
+      - name: Validate publication evidence and context
         env:
           GH_TOKEN: ${{ github.token }}
-          VSCE_PAT: ${{ inputs.publish_vscode_extension && secrets.VSCE_PAT || '' }}
         run: just editor-publish-gate
       - name: Reject existing VS Code version
         if: inputs.publish_vscode_extension
         run: python3 scripts/release/editor_publication.py vscode-target "${{ steps.version.outputs.version }}"
       - name: Test editor integrations and build VSIX
         run: xvfb-run -a just editor-extension-check
-      - name: Publish verified VSIX
+      - id: package
+        if: inputs.publish_vscode_extension || inputs.verify_vscode_identity
+        run: echo "digest=$(sha256sum target/vscode/katana-markdown-linter.vsix | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-vsix
+          path: target/vscode/katana-markdown-linter.vsix
+          if-no-files-found: error
+          overwrite: true
+
+  marketplace:
+    needs: prepare
+    if: github.ref == 'refs/heads/master' && (inputs.publish_vscode_extension || inputs.verify_vscode_identity)
+    runs-on: ubuntu-latest
+    environment: vscode-marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: inputs.publish_vscode_extension
-        working-directory: editors/vscode
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tested-vsix
+          path: target/vscode
+      - name: Match the exact tested package
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: ./node_modules/.bin/vsce publish --packagePath ../../target/vscode/katana-markdown-linter.vsix
+          DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: echo "$DIGEST  target/vscode/katana-markdown-linter.vsix" | sha256sum --check --strict
+      - name: Install locked publishing tools without lifecycle scripts
+        working-directory: editors/vscode
+        run: npm ci --ignore-scripts --no-audit
+      - name: Verify identity without uploading
+        if: inputs.verify_vscode_identity
+        working-directory: editors/vscode
+        run: |
+          node <<'JS'
+          const { getOIDCCredential } = require('./node_modules/@vscode/vsce/out/oidc.js');
+          getOIDCCredential('HiroyukiFuruno').then(
+            () => console.log('Marketplace accepted the workflow identity.'),
+            () => { console.error('Check the Marketplace policy and environment.'); process.exitCode = 1; }
+          );
+          JS
+      - name: Reject an existing version even on job reruns
+        if: inputs.publish_vscode_extension && !inputs.verify_vscode_identity
+        run: python3 scripts/release/editor_publication.py vscode-target "${{ needs.prepare.outputs.version }}"
+      - name: Publish verified VSIX
+        if: inputs.publish_vscode_extension && !inputs.verify_vscode_identity
+        working-directory: editors/vscode
+        run: ./node_modules/.bin/vsce publish --oidc --packagePath ../../target/vscode/katana-markdown-linter.vsix
+
+  verify:
+    needs: [prepare, marketplace]
+    if: >-
+      !cancelled() && needs.prepare.outputs.version != '' &&
+      (inputs.publish_vscode_extension || inputs.publish_zed_extension)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
       - name: Check requested registry versions without republishing
-        if: always() && steps.version.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_VSCODE_EXTENSION: ${{ inputs.publish_vscode_extension }}
+          PUBLISH_ZED_EXTENSION: ${{ inputs.publish_zed_extension }}
+          ZED_EXTENSION_PUBLICATION_PR_URL: ${{ inputs.zed_extension_publication_pr_url }}
+          FAILED: ${{ needs.prepare.result != 'success' || needs.marketplace.result == 'failure' }}
         run: |
           for attempt in {1..10}; do
-            if python3 scripts/release/editor_publication.py channel "${{ steps.version.outputs.version }}"; then
+            if python3 scripts/release/editor_publication.py channel "${{ needs.prepare.outputs.version }}"; then
               exit 0
             fi
-            if [ "$attempt" -eq 10 ] || [ "${{ job.status }}" != "success" ]; then exit 1; fi
+            if [ "$attempt" -eq 10 ] || [ "$FAILED" = true ]; then exit 1; fi
             sleep 20
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: editor-publication-evidence
-          path: |
-            target/release-verify/*/channel.json
-            target/vscode/*.vsix
+          path: target/release-verify/*/channel.json
           if-no-files-found: error
+          overwrite: true

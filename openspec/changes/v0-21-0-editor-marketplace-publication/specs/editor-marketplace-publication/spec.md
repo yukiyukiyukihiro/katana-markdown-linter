@@ -11,23 +11,27 @@ editor marketplace publication は、`v0-19-0-editor-capability-completion` の�
 - **THEN** system は publish を停止する。
 - **AND** system は不足している evidence をエラーに含める。
 
-### Requirement: VS Code marketplace publication SHALL require VSCE_PAT
+### Requirement: VS Code marketplace publication SHALL use Trusted Publishing
 
-VS Code Marketplace 公開は、repository secret `VSCE_PAT` が存在する場合にのみ実行すること（SHALL）。
+VS Code の公開は master の手動実行に限定し、検査済み VSIX を Marketplace の OIDC 認証で送信すること（SHALL）。
 
-#### Scenario: VS Code publish is enabled without token
+#### Scenario: Publish a verified VSIX
 
-- **WHEN** `publish_vscode_extension` が有効である。
-- **AND** `VSCE_PAT` が存在しない。
-- **THEN** system は VS Code publish job を実行前に失敗させる。
-- **AND** system は token 名を含む明確な修正手順を表示する。
+- **WHEN** `publish_vscode_extension` が単独または Zed 検査とともに有効である。
+- **THEN** 署名付き公開版との一致、カバレッジ、公開前提、統合テストを確認する。
+- **AND** `vscode-marketplace` 環境の専用ジョブで SHA-256 の一致と既存版の不在を再検査し、`vsce publish --oidc --packagePath` を一度だけ実行する。
+- **AND** 認証に失敗した場合は PAT に切り替えず、公開状態の照会だけを行う。
 
-#### Scenario: VS Code publish attempts to use GitHub OIDC
+#### Scenario: Verify the workflow identity without publishing
 
-- **WHEN** VS Code Marketplace publish が有効である。
-- **AND** system が `ACTIONS_ID_TOKEN_REQUEST_TOKEN` または `ACTIONS_ID_TOKEN_REQUEST_URL` を Marketplace credential として扱おうとする。
-- **THEN** system はその実装を拒否する。
-- **AND** system は `VSCE_PAT` と `vsce` publish path を要求する。
+- **WHEN** `verify_vscode_identity` が有効である。
+- **THEN** 公開フラグとの併用を拒否し、単独なら検査後に同じ環境から認証交換のみを行う。
+- **AND** 資格情報を保存・表示せず、VSIX を Marketplace に送信しない。
+
+#### Scenario: Check Zed alone
+
+- **WHEN** Zed の検証だけを指定する。
+- **THEN** いずれの実行ジョブにも `id-token: write` を付与しない。
 
 ### Requirement: Zed marketplace publication SHALL require merged upstream registry PR
 

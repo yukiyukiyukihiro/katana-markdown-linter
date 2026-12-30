@@ -11,7 +11,7 @@
 - [x] 0.1 `v0-19-0-editor-capability-completion` が完了していることを確認する
 - [x] 0.2 final editor dogfood evidence が diagnostics / formatting / safe fixes / config changes を含むことを確認する
 - [x] 0.3 release-blocking finding が 0 件であることを確認する
-- [x] 0.4 VS Code publisher / package name / `VSCE_PAT` secret を確認する
+- [x] 0.4 VS Code の発行者・拡張名・信頼設定の対象を確認する
 - [x] 0.5 Zed upstream registry PR の作成・merge 手順を確認する
 - [x] 0.6 CI/CD variable contract を読み、追加の env / secret / workflow input を自己判断で増やさないことを確認する
 
@@ -31,10 +31,10 @@
 ## 2. VS Code publication
 
 - [x] 2.1 `workflow_dispatch` に `publish_vscode_extension` input を追加し、`PUBLISH_VSCODE_EXTENSION` へだけ mapping する
-- [x] 2.2 `VSCE_PAT` secret の存在確認を release workflow に入れる
-- [x] 2.3 VS Code publish では GitHub OIDC を credential として扱わず、`vsce` + `VSCE_PAT` の official path で実行する
-- [ ] 2.4 VS Code Marketplace で target version が公開されたことを verify する
-- [x] 2.5 token 不備・publisher 不備・package metadata 不備の failure message を runbook に反映する
+- [x] 2.2 Marketplace の認証を master の専用ジョブに限定し、公開を伴わない認証検査を用意する
+- [x] 2.3 検査済み VSIX の SHA-256 を照合し、公開には `vsce publish --oidc` のみを使う
+- [x] 2.4 VS Code Marketplace の配布版を取得し、対象版の内容と一致することを確認する
+- [x] 2.5 認証・発行者・パッケージのエラー時の対処を runbook に反映する
 
 ## 3. Zed publication
 
@@ -56,7 +56,7 @@
 ## 5. 検証
 
 - [x] 5.1 `just release-check`
-- [ ] 5.2 `PUBLISH_VSCODE_EXTENSION=true PUBLISH_ZED_EXTENSION=true ZED_EXTENSION_PUBLICATION_PR_URL=<url> just VERSION=v0.21.1 release-verify`
+- [ ] 5.2 `PUBLISH_VSCODE_EXTENSION=true PUBLISH_ZED_EXTENSION=true ZED_EXTENSION_PUBLICATION_PR_URL=<url> just VERSION=v0.21.2 release-verify`
 - [x] 5.3 `just ast-lint`
 - [x] 5.4 `scripts/openspec validate v0-21-0-editor-marketplace-publication --strict`
 
@@ -81,13 +81,13 @@
 - [PR #182](https://github.com/yukiyukiyukihiro/katana-markdown-linter/pull/182) merged after review with no unresolved findings. [Preflight](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52221671754), [PR CI](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52221671794) and [master CI](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52222793747) passed.
 - The [release run](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52222793943) published [v0.21.0](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.0). The tag signature is verified. The release and tag point to `caa953951a4960573c41065bafbd3c7c11d3f622`. All 30 asset digests and 14 checksum files matched.
 - On 2026-12-28 UTC, `just VERSION=v0.21.0 release-target-check` and `just VERSION=v0.21.0 release-verify` passed with editor flags off. The tests retrieved [crates.io](https://crates.io/crates/katana-markdown-linter/0.21.0), [npm](https://www.npmjs.com/package/katana-markdown-linter/v/0.21.0), [PyPI](https://pypi.org/project/katana-markdown-linter/0.21.0/) and both Homebrew formulae. The published [MCP Registry metadata](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.yukiyukiyukihiro%2Fkml/versions/0.21.0) identified the same bundle digest as GitHub.
-- The [VS Code dispatch](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52226027363) passed the packaged extension tests, then failed during upload because the token had expired. Verification at 04:43:36 UTC reported no matching version. Refresh the repository credential and verify absence before retrying that channel only.
+- The [VS Code dispatch](https://github.com/yukiyukiyukihiro/katana-markdown-linter/actions/runs/52226027363) passed the packaged extension tests, then failed during upload because the token had expired. Verification at 04:43:36 UTC reported no matching version.
 - Zed registration requires the maintainer's manual Zed test and submission. Verify both registries before archiving this change.
 
 ## v0.21.1 editor verification
 
 The [signed release](https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/tag/v0.21.1)
-at `4ad3f95a32dae6f198bde3e048651ef8f62653ad` is the current publication target.
+at `4ad3f95a32dae6f198bde3e048651ef8f62653ad` was the initial Zed submission target.
 The v0.21.0 results above describe the earlier release.
 
 The two VSIX builds had identical contents across all 417 entries.
@@ -104,6 +104,17 @@ of the downloaded CLI byte for byte. Both passed a second lint check.
 The [registration guide](../../../docs/release-readiness/zed-registration.md)
 covers the separate maintainer test, submission and upstream review.
 
+## v0.21.2 editor verification
+
+The [Marketplace extension](https://marketplace.visualstudio.com/items?itemName=HiroyukiFuruno.vscode-katana-markdown-linter)
+was published directly on 2026-12-29 UTC. The downloaded VSIX matched all 417
+entries of the tested package. Its SHA-256 was
+`b368d180e2b498c20c8a922e76109796fbc2bdf6b7c70f259dc02abc93d01291`.
+A fresh profile passed diagnostics, fixes, formatting and configuration reload.
+[Issue #192](https://github.com/yukiyukiyukihiro/katana-markdown-linter/issues/192)
+tracks the switch to Trusted Publishing. The [Zed registration](https://github.com/zed-industries/extensions/pull/8809)
+still requires upstream approval and registry verification.
+
 ## 品質評価スコア
 
 | 項目 | 最大 | 現在 |
@@ -111,6 +122,6 @@ covers the separate maintainer test, submission and upstream review.
 | 実装と回帰 | 40 | 40 |
 | リリース前検証 | 30 | 30 |
 | レビュー、CI と本体公開 | 10 | 10 |
-| VS Code 公開 | 10 | 0 |
+| VS Code 公開 | 10 | 10 |
 | Zed 公開と両ストア検証 | 10 | 0 |
-| 合計 | 100 | 80 |
+| 合計 | 100 | 90 |
