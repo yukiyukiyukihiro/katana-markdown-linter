@@ -19,14 +19,22 @@ class PublicationContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             publication.require_evidence("- [ ] 4.3 missing", "")
 
-    def test_gate_requires_vscode_secret_when_enabled(self):
+    def test_gate_requires_the_manual_release_context_without_credentials(self):
+        version = publication.tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+        workflow = "yukiyukiyukihiro/katana-markdown-linter/.github/workflows/editor-publication.yml"
         env = {
             "PUBLISH_VSCODE_EXTENSION": "true",
             "PUBLISH_ZED_EXTENSION": "false",
             "GITHUB_ACTIONS": "true",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_WORKFLOW_REF": workflow + "@refs/heads/master",
         }
-        with self.assertRaisesRegex(ValueError, "VSCE_PAT"):
-            publication.gate(publication.tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"], env)
+        publication.gate(version, env)
+        for key, value in (("GITHUB_ACTIONS", "false"), ("GITHUB_EVENT_NAME", "push"),
+                           ("GITHUB_WORKFLOW_REF", workflow + "@refs/heads/other"),
+                           ("GITHUB_WORKFLOW_REF", "other/" + workflow + "@refs/heads/master")):
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, "manual"):
+                publication.gate(version, {**env, key: value, "VSCE_PAT": "unused"})
 
     def test_missing_registry_match_is_recorded_as_failed(self):
         with tempfile.TemporaryDirectory() as directory:
